@@ -1,5 +1,5 @@
-# 업로드한 사진을 photo / photo_data / photo_face 테이블에 저장하고, 입력한 이름을 known_person과 연결한다.
-# 얼굴 벡터끼리 코사인 유사도로 비교해 이미 아는 사람과 자동 매칭하는 함수도 여기 있다.
+# 사진 저장과 얼굴 매칭을 담당하는 파일이다.
+# This file handles saving photos and matching faces.
 
 import hashlib
 import io
@@ -19,12 +19,12 @@ from util.face_embedder import (
     read_taken_at,
 )
 
-# SFace 코사인 유사도 기준 (OpenCV 권장값). 이 값 이상이면 같은 사람으로 본다.
+# 같은 사람으로 판단하는 유사도 기준
 MATCH_THRESHOLD = 0.363
 _NAME_MAXLEN = 255
 
 
-# known_person에서 이름으로 사람을 찾고, 없으면 새로 만들어 person_id를 반환한다
+# 이름으로 사람 조회, 없으면 생성
 def get_or_create_person(cursor, user_id: str, name: str) -> str:
     cursor.execute(
         "SELECT person_id FROM known_person WHERE user_id = %s AND display_name = %s",
@@ -41,7 +41,7 @@ def get_or_create_person(cursor, user_id: str, name: str) -> str:
     return person_id
 
 
-# 후보 이름 목록을 정리한다 (공백 제거, 빈 값·중복 제외). None이면 제한 없음.
+# 후보 이름 정리, None이면 제한 없음
 def clean_candidates(names):
     if names is None:
         return None
@@ -53,10 +53,7 @@ def clean_candidates(names):
     return out
 
 
-# 이 사용자가 이름을 아는 얼굴들(confirmed/auto)과 비교해 가장 닮은 사람을 반환한다
-# - candidate_names가 있으면 그 이름의 사람들하고만 비교한다 (빈 목록이면 매칭하지 않음)
-# - exclude_person_ids에 있는 사람은 건너뛴다 (한 사진에 같은 사람이 두 번 붙지 않게)
-# 반환: {person_id, name, similarity} 또는 None (기준 미달)
+# 가장 닮은 사람 반환, 기준 미달이면 None
 def match_face(cursor, user_id: str, embedding: np.ndarray, threshold: float = MATCH_THRESHOLD,
                exclude_photo_id: str = None, candidate_names=None, exclude_person_ids=()):
     if candidate_names is not None and not candidate_names:
@@ -81,13 +78,14 @@ def match_face(cursor, user_id: str, embedding: np.ndarray, threshold: float = M
         return None
 
     known = np.stack([bytes_to_embedding(r[0]) for r in rows])
-    sims = known @ np.asarray(embedding, dtype=np.float32)  # 둘 다 L2 정규화돼 있어 내적 = 코사인 유사도
+    sims = known @ np.asarray(embedding, dtype=np.float32)  # 정규화된 벡터라 내적이 코사인 유사도
     best = int(np.argmax(sims))
     if float(sims[best]) < threshold:
         return None
     return {"person_id": rows[best][1], "name": rows[best][2], "similarity": round(float(sims[best]), 4)}
 
 
+# 얼굴 정보를 응답 형식으로 변환
 def _face_json(face, person=None, status="unknown"):
     return {
         "bbox": list(face["bbox"]),
@@ -98,18 +96,15 @@ def _face_json(face, person=None, status="unknown"):
     }
 
 
-# 사진 한 장을 저장하고 얼굴 벡터를 뽑아 이름과 연결한다
-# - 같은 파일(SHA-256)이 이미 있으면 사진은 다시 저장하지 않고 얼굴·이름만 다시 정리한다
-# - 이름이 있으면 가장 큰 얼굴을 그 사람으로 확정(confirmed)하고, 나머지 얼굴은 아는 사람과 자동 매칭(auto)을 시도한다
-# 반환: {photo_id, duplicate, face_count, person_id, faces:[...]}. 이미지가 아니면 UnsupportedImageError.
-# - candidate_names가 있으면 나머지 얼굴의 자동 매칭을 그 이름들로만 제한한다 (예: 고른 대화방 참여자)
+# 사진 저장 후 얼굴과 이름 연결
+# 이미지가 아니면 UnsupportedImageError 발생
 def save_photo(data: bytes, name: str = None, candidate_names=None) -> dict:
     rgb, mime, raw_img = open_image(data)
     name = (name or "").strip()[:_NAME_MAXLEN] or None
     candidate_names = clean_candidates(candidate_names)
     file_hash = hashlib.sha256(data).hexdigest()
 
-    # 얼굴 벡터는 DB 연결 전에 먼저 계산한다 (트랜잭션을 짧게)
+    # 트랜잭션을 줄이기 위해 얼굴 벡터 먼저 계산
     faces = extract_faces(rgb)
 
     user_id = get_or_create_user_id("")
@@ -126,7 +121,7 @@ def save_photo(data: bytes, name: str = None, candidate_names=None) -> dict:
 
         if duplicate:
             photo_id = row[0]
-            # 다시 올린 사진은 얼굴을 새로 계산한 값으로 바꾼다 (이름이 바뀌었을 수 있으므로)
+            # 다시 올린 사진은 얼굴 정보 갱신
             cursor.execute("DELETE FROM photo_face WHERE photo_id = %s", (photo_id,))
         else:
             photo_id = str(uuid.uuid4())
@@ -145,7 +140,7 @@ def save_photo(data: bytes, name: str = None, candidate_names=None) -> dict:
         person_id = get_or_create_person(cursor, user_id, name) if name else None
 
         result_faces = []
-        assigned = set()  # 이 사진에서 이미 배정한 사람 (한 사진에 같은 사람은 한 번)
+        assigned = set()  # 한 사진에 같은 사람 중복 방지
         for i, face in enumerate(faces):
             if i == 0 and person_id:
                 person = {"person_id": person_id, "name": name, "similarity": None}
@@ -192,8 +187,7 @@ def save_photo(data: bytes, name: str = None, candidate_names=None) -> dict:
         conn.close()
 
 
-# 저장하지 않고 사진 속 얼굴마다 아는 사람과 매칭한 결과만 반환한다 (큰 얼굴 순)
-# - candidate_names가 있으면 그 이름의 사람들하고만 비교한다
+# 저장 없이 얼굴 매칭 결과 반환
 def match_photo(data: bytes, candidate_names=None) -> dict:
     rgb, _, _ = open_image(data)
     faces = extract_faces(rgb)
@@ -203,7 +197,7 @@ def match_photo(data: bytes, candidate_names=None) -> dict:
     cursor = conn.cursor()
     try:
         out = []
-        assigned = set()  # 한 사진에 같은 사람은 한 번 (큰 얼굴이 먼저 가져간다)
+        assigned = set()  # 큰 얼굴부터 배정
         for face in faces:
             person = match_face(
                 cursor, user_id, face["embedding"],
@@ -218,7 +212,7 @@ def match_photo(data: bytes, candidate_names=None) -> dict:
         conn.close()
 
 
-# 썸네일 바이트를 반환한다 (없으면 None)
+# 썸네일 반환, 없으면 None
 def get_photo_thumbnail(photo_id: str):
     conn = get_db_connection()
     cursor = conn.cursor()
@@ -231,18 +225,18 @@ def get_photo_thumbnail(photo_id: str):
         conn.close()
 
 
-# 얼굴 크롭 크기 (정사각형 한 변, px)와 얼굴 둘레 여백 비율
+# 얼굴 크롭 크기와 여백 비율
 _FACE_CROP_SIZE = 256
 _FACE_CROP_MARGIN = 0.35
 
 
-# 이름이 같은 사람의 얼굴 중 가장 믿을 만한 것(확정 > 자동 매칭 유사도 높은 순 > 큰 얼굴, random_pick이면 아무거나)을 정사각형 JPEG으로 잘라 반환한다 (없으면 None)
+# 이름에 해당하는 얼굴을 잘라 반환
 def get_person_face_crop(name: str, random_pick: bool = False):
     name = (name or "").strip()
     if not name:
         return None
     user_id = get_or_create_user_id("")
-    # 랜덤이면 정렬 대신 무작위 순서로 한 장을 고른다
+    # 랜덤이면 무작위로 선택
     order_by = "RAND()" if random_pick else "f.match_status = 'confirmed' DESC, f.similarity DESC, f.bbox_w * f.bbox_h DESC"
     conn = get_db_connection()
     cursor = conn.cursor()
@@ -269,11 +263,11 @@ def get_person_face_crop(name: str, random_pick: bool = False):
         return None
 
     original, x, y, w, h = row
-    # bbox는 회전 보정한 이미지 기준 좌표이므로 같은 방식으로 연다
+    # 좌표 기준에 맞게 회전 보정 후 열기
     rgb, _, _ = open_image(bytes(original))
     cx, cy = x + w / 2, y + h / 2
     half = max(w, h) * (1 + _FACE_CROP_MARGIN) / 2
-    # 사진 밖으로 나가지 않게 정사각형을 안쪽으로 밀어 넣는다
+    # 사진 밖으로 나가지 않게 조정
     half = min(half, rgb.width / 2, rgb.height / 2)
     left = min(max(cx - half, 0), rgb.width - 2 * half)
     top = min(max(cy - half, 0), rgb.height - 2 * half)

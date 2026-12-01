@@ -1,19 +1,19 @@
-"""샘플 인물 사진(people/)을 이름과 함께 실행 중인 서버에 올리고, 얼굴이 저장됐는지 확인한다.
+# 샘플 인물 사진을 올리고 얼굴 저장을 확인하는 파일이다.
+# This file uploads sample photos and checks the saved faces.
 
-사용: python sample_data/upload_people.py   (서버: python src/app.py 가 켜져 있어야 함)
-자세한 설명은 sample_data/people/README.md
-"""
+# 실행: python sample_data/upload_people.py
+# 서버를 먼저 켜야 함
 import os
 import sys
 from pathlib import Path
 
 import requests
 
-# app.py가 80번 포트로 뜬다. 다르게 바꿨다면 환경변수 PHOTALK_BASE=http://localhost:5000 처럼 지정
+# 서버 주소, 환경변수 PHOTALK_BASE로 변경 가능
 BASE = os.environ.get("PHOTALK_BASE", "http://localhost").rstrip("/")
 PEOPLE_DIR = Path(__file__).parent / "people"
 
-# 파일 이름 → 인물 이름 (demo_chat.txt 참여자 이름과 같아야 그래프 노드와 연결된다)
+# 파일 이름과 인물 이름, 대화 참여자와 같아야 함
 PEOPLE = {
     "minji.png": "민지",
     "seoyeon.png": "서연",

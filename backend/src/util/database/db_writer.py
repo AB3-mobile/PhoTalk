@@ -1,6 +1,5 @@
-# 사용자 ID 발급, 인덱싱 비용 집계, 질의 기록을 user DB에 저장한다.
-
-# Utility functions for user ID lookup, indexing cost stats, and query logging in the user database.
+# 사용자 ID, 인덱싱 비용, 질의 기록을 저장하는 파일이다.
+# This file saves user ids, indexing costs and query logs.
 
 import os
 import json
@@ -8,7 +7,7 @@ import uuid
 import datetime
 from config.db import get_db_connection
 
-# user 테이블의 user_id를 조회하고, 없으면 새 UUID를 발급해 저장한 뒤 반환한다
+# 사용자 ID 조회, 없으면 발급
 def get_or_create_user_id(user_mail_account_id: str) -> str:
     conn = get_db_connection()
     cursor = conn.cursor()
@@ -39,18 +38,18 @@ _EMBED_COST_PER_1M = {
     "text-embedding-ada-002": 0.10,
 }
 
-# 채팅 모델의 입출력 토큰 수로 USD 비용을 계산한다
+# 채팅 모델 비용 계산
 def _calc_cost_usd(model_name: str, input_tokens: int, output_tokens: int) -> float:
     costs = _MODEL_COST_PER_1M.get(model_name, {"input": 0.0, "output": 0.0})
     return (input_tokens * costs["input"] + output_tokens * costs["output"]) / 1_000_000
 
-# 임베딩 모델의 토큰 수로 USD 비용을 계산한다
+# 임베딩 모델 비용 계산
 def _calc_embed_cost_usd(model_name: str, total_tokens: int) -> float:
     cost = _EMBED_COST_PER_1M.get(model_name, 0.0)
     return (total_tokens * cost) / 1_000_000
 
 
-# GraphRAG 캐시 폴더를 읽어 인덱싱에 쓴 LLM/임베딩 호출 수·토큰·비용을 집계한 dict를 반환한다
+# 캐시를 읽어 인덱싱 호출 수와 비용 집계
 def collect_indexing_stats(paths) -> dict:
     LLM_FOLDERS = ["community_reporting", "extract_graph", "summarize_descriptions"]
     EMBED_FOLDER = "text_embedding"
@@ -60,8 +59,7 @@ def collect_indexing_stats(paths) -> dict:
     llm_calls = 0
     input_tokens = 0
     output_tokens = 0
-    # 인덱싱 온오프 스위치(INDEXING_COMPLETION_MODEL_ID)가 실제로 가리키는 모델을 그대로 라벨링.
-    # "indexing_chat_model"이면 로컬(INDEXING_CHAT_MODEL), 아니면("default_chat_model") OpenAI(RAG_CHAT_MODEL).
+    # 설정에서 실제 사용한 모델 확인
     if os.getenv("INDEXING_COMPLETION_MODEL_ID") == "indexing_chat_model":
         llm_model = os.getenv("INDEXING_CHAT_MODEL", "")
     else:
@@ -83,7 +81,7 @@ def collect_indexing_stats(paths) -> dict:
             try:
                 with open(fpath, "r", encoding="utf-8") as f:
                     data = json.load(f)
-                response = data.get("result", {}).get("response", {})  # v3 캐시 구조: result.response 아래에에 usage/model
+                response = data.get("result", {}).get("response", {})  # v3 캐시 구조
                 usage = response.get("usage", {})
                 llm_calls += 1
                 input_tokens += usage.get("prompt_tokens", 0)
@@ -98,7 +96,7 @@ def collect_indexing_stats(paths) -> dict:
             try:
                 with open(fpath, "r", encoding="utf-8") as f:
                     data = json.load(f)
-                response = data.get("result", {}).get("response", {})  # v3 캐시 구조: result.response 아래에 usage/model
+                response = data.get("result", {}).get("response", {})  # v3 캐시 구조
                 usage = response.get("usage", {})
                 embed_calls += 1
                 embed_tokens += usage.get("total_tokens", 0)
@@ -126,7 +124,7 @@ def collect_indexing_stats(paths) -> dict:
     }
 
 
-# 질의 1건(질문·응답 시간·스코프·토큰·비용·답변·근거)을 query 테이블에 저장한다
+# 질의 한 건 저장
 def save_query_to_db(
     user_mail_account_id: str,
     context: str,
