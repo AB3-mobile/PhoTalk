@@ -1,4 +1,6 @@
-# people (테스트용 인물 사진)
+# people
+
+[English](#english)
 
 사진 업로드 → 얼굴 벡터 저장 → 그래프 노드에 얼굴 표시 기능을 시험할 때 쓰는 **테스트 전용** 인물 사진이다.
 인물 이름은 `../demo_chat.txt` 참여자(민지/서연/준호)와 같다. **이름이 같아야** 그래프의 인물 노드와 얼굴이 연결된다.
@@ -91,6 +93,40 @@ DELETE FROM known_person WHERE display_name IN ('민지', '서연', '준호');
 
 ## 주의
 
-- 실제 사람(본인·지인 포함) 사진은 이 폴더나 저장소에 올리지 않는다.
 - 같은 파일을 다시 올리면 사진은 중복 저장되지 않고, 얼굴과 이름만 다시 계산해 갱신된다.
 - 지원 형식: JPEG, PNG, WebP, BMP, HEIC/HEIF (장당 최대 20MB). GIF·TIFF 등은 400 오류.
+
+# English
+
+Test photos for photo upload, face vector storage and showing faces on graph nodes. The names match the participants in `../demo_chat.txt`, and a face is linked to a graph node only when the names match.
+
+| File | Person |
+|---|---|
+| `minji.png` | 민지 |
+| `seoyeon.png` | 서연 |
+| `junho.png` | 준호 |
+
+## Setup
+
+Run `pip install -r requirements.txt` and `python src/app.py` in `backend`. The face model (about 37MB) is downloaded to `backend/models/face/` on first use. To download it in advance, run `python -m util.face_embedder --download` in `src`. `db/schema.sql` must be applied to `PhoTalk_db`.
+
+## Test in the app
+
+1. Add `../demo_chat.txt` as a chatroom on the collect screen.
+2. Choose these 3 photos on the photo selection screen.
+3. Enter a name for each photo.
+4. Build the graph, then hover or tap a person node to see the face.
+
+## Test without the app
+
+```
+python sample_data/upload_people.py
+```
+
+The API can also be called directly with the curl commands in the Korean section: `/photo-upload` saves a photo and name, `/photo-match` only matches, and `/person-face` returns a face crop. A match needs a cosine similarity of 0.363 or higher.
+
+## Check and clean up
+
+Use the SQL in the Korean section. `embedding_bytes` should be 512 (128 float32 values). Deleting a photo also deletes its data and faces; delete names from `known_person` separately.
+
+Supported formats are JPEG, PNG, WebP, BMP and HEIC/HEIF, up to 20MB each. Other formats return a 400 error.
