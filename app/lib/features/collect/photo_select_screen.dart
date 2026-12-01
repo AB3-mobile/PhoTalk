@@ -52,12 +52,17 @@ class _PhotoSelectScreenState extends State<PhotoSelectScreen> {
 
   // 선택 저장 후 이름 입력 화면 이동
   Future<void> _next() async {
+    final before = widget.controller.snapshotSelection();
     widget.controller.setSelection(_selected);
     final done = await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => NameInputScreen(controller: widget.controller)),
     );
-    if (done == true && mounted) Navigator.pop(context, true);
+    if (done != true) {
+      widget.controller.restoreSelection(before);
+      return;
+    }
+    if (mounted) Navigator.pop(context, true);
   }
 
   // 화면 구성

@@ -9,6 +9,9 @@ import '../../domain/models/photo_match.dart';
 import '../../domain/repositories/photo_repository.dart';
 import 'collect_data.dart';
 
+// 이름 입력 전 사진 선택 상태
+typedef SelectionSnapshot = ({List<int> selected, Map<int, String> names, Set<int> touched, int uploaded});
+
 // 수집 화면 공용 상태
 class CollectController extends ChangeNotifier {
   final List<PickedPhoto> photos = [];
@@ -116,6 +119,35 @@ class CollectController extends ChangeNotifier {
     _nameTouched.removeWhere((id) => !ids.contains(id));
     uploadedPhotoCount = 0;
     notifyListeners();
+  }
+
+  // 현재 선택 상태 보관
+  SelectionSnapshot snapshotSelection() => (
+        selected: List.of(selectedPhotos),
+        names: Map.of(photoNames),
+        touched: Set.of(_nameTouched),
+        uploaded: uploadedPhotoCount,
+      );
+
+  // 보관한 선택 상태로 복원, 이름 입력을 끝내지 않았을 때 사용
+  void restoreSelection(SelectionSnapshot s) {
+    selectedPhotos
+      ..clear()
+      ..addAll(s.selected);
+    photoNames
+      ..clear()
+      ..addAll(s.names);
+    _nameTouched
+      ..clear()
+      ..addAll(s.touched);
+    uploadedPhotoCount = s.uploaded;
+    notifyListeners();
+  }
+
+  // 선택 순서 기준 사진 선택 취소
+  void deselectAt(int index) {
+    if (index < 0 || index >= selectedPhotos.length) return;
+    setSelection(List.of(selectedPhotos)..removeAt(index));
   }
 
   // 사진 업로드 기록

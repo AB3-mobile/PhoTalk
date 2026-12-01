@@ -18,6 +18,7 @@ class PhotoSection extends StatelessWidget {
     required this.namedCount,
     required this.onPick,
     required this.photos,
+    this.onRemove,
     this.enabled = true,
   });
 
@@ -25,6 +26,8 @@ class PhotoSection extends StatelessWidget {
   final int namedCount;
   final VoidCallback onPick;
   final List<PickedPhoto> photos;
+  // 선택 순서 기준 사진 선택 취소
+  final ValueChanged<int>? onRemove;
   // 대화방이 없으면 false, 선택 영역 비활성
   final bool enabled;
 
@@ -77,11 +80,23 @@ class PhotoSection extends StatelessWidget {
       children: [
         Row(
           children: [
-            for (final photo in shown) ...[
+            for (var i = 0; i < shown.length; i++) ...[
               Expanded(
                 child: AspectRatio(
                   aspectRatio: 1,
-                  child: PickedPhotoImage(photo: photo, radius: 10),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      PickedPhotoImage(photo: shown[i], radius: 10),
+                      // 오른쪽 위 선택 취소 버튼
+                      if (enabled && onRemove != null)
+                        Positioned(
+                          top: 4,
+                          right: 4,
+                          child: _RemoveButton(onTap: () => onRemove!(i)),
+                        ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -118,6 +133,31 @@ class PhotoSection extends StatelessWidget {
           child: Text('+ 사진 추가', style: appText(13, weight: FontWeight.w700, color: AppColors.accent)),
         ),
       ],
+    );
+  }
+}
+
+// 썸네일 위 선택 취소 버튼
+class _RemoveButton extends StatelessWidget {
+  const _RemoveButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  // 화면 구성
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Container(
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.55), shape: BoxShape.circle),
+          child: const Icon(Icons.close_rounded, size: 16, color: Colors.white),
+        ),
+      ),
     );
   }
 }

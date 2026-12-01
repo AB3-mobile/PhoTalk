@@ -31,7 +31,7 @@ class _NameInputScreenState extends State<NameInputScreen> {
   final ScrollController _strip = ScrollController();
 
   // 선택한 사진 번호 목록
-  List<int> get _photos => widget.controller.selectedPhotos;
+  late final List<int> _photos = List.of(widget.controller.selectedPhotos);
   // 현재 사진 번호
   int get _current => _photos[_index];
   // 마지막 사진 여부
