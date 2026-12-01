@@ -1,6 +1,8 @@
 """샘플 대화(demo_chat.txt)를 실행 중인 서버에 업로드하고 인덱싱이 끝날 때까지 기다린다.
 
-사용: python sample_data/upload_demo.py   (서버: python src/app.py 가 켜져 있어야 함)
+사용: python sample_data/upload_demo.py            (기본: 이어붙이기 append)
+      python sample_data/upload_demo.py rewrite    (처음부터 다시 인덱싱. DB를 새로 만들었을 때)
+서버: python src/app.py 가 켜져 있어야 함
 """
 import json
 import sys
@@ -19,7 +21,8 @@ def call(path, body=None):
         return json.loads(r.read())
 
 
-res = call("/message-upload", {"content": text, "room_name": "데모 동아리방", "filename": "demo_chat.txt"})
+mode = sys.argv[1] if len(sys.argv) > 1 else "append"  # append | rewrite
+res = call("/message-upload", {"content": text, "room_name": "데모 동아리방", "filename": "demo_chat.txt", "sync_mode": mode})
 print("업로드 시작:", res)
 job = res["jobId"]
 while True:
