@@ -1,7 +1,5 @@
-# 사진에서 얼굴을 찾고(OpenCV YuNet) 얼굴마다 128차원 벡터를 뽑는다(OpenCV SFace). 이미지 판별·썸네일·촬영일 읽기도 여기서 한다.
-#
-# 모델 파일은 Git에 올리지 않는다. 처음 쓸 때 backend/models/face/ 에 없으면 OpenCV Zoo에서 자동으로 받는다.
-# 미리 받아 두려면 (backend/src 에서): python -m util.face_embedder --download
+# 사진에서 얼굴을 찾고 얼굴 벡터를 만드는 파일이다.
+# This file detects faces in photos and creates face embeddings.
 
 import datetime
 import hashlib
@@ -18,15 +16,15 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 try:
     import pillow_heif
 
-    pillow_heif.register_heif_opener()  # 아이폰 HEIC/HEIF 사진을 Pillow로 열 수 있게 한다
-except ImportError:  # pillow-heif가 없으면 HEIC만 못 연다
+    pillow_heif.register_heif_opener()  # HEIC 사진 지원
+except ImportError:  # 미설치 시 HEIC만 불가
     pillow_heif = None
 
-# backend/ 폴더 (src/util/ 의 두 단계 위)
+# backend 폴더 경로
 _BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MODEL_DIR = os.path.join(_BACKEND_DIR, "models", "face")
 
-# 파일 이름 → (다운로드 주소, SHA-256)
+# 모델 파일별 다운로드 주소와 해시
 _MODELS = {
     "face_detection_yunet_2023mar.onnx": (
         "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx",
@@ -40,11 +38,11 @@ _MODELS = {
 _DETECTOR_FILE = "face_detection_yunet_2023mar.onnx"
 _RECOGNIZER_FILE = "face_recognition_sface_2021dec.onnx"
 
-# photo_face.embed_model 에 적는 이름 (모델을 바꾸면 예전 벡터와 비교하면 안 되므로 구분용)
+# DB에 기록하는 모델 이름
 EMBED_MODEL = "opencv-sface-2021dec"
 EMBED_DIM = 128
 
-# 업로드를 받는 이미지 형식 (Pillow가 판별한 format → MIME)
+# 업로드 허용 이미지 형식
 ALLOWED_FORMATS = {
     "JPEG": "image/jpeg",
     "PNG": "image/png",
@@ -54,22 +52,20 @@ ALLOWED_FORMATS = {
 }
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
 
-# 얼굴 검출 기준 (낮추면 더 많이 찾지만 오검출이 늘어난다)
+# 얼굴 검출 기준
 _SCORE_THRESHOLD = 0.8
-# 검출할 때 이미지 긴 변 최대 크기 (너무 크면 느리다)
+# 검출 시 긴 변 최대 크기
 _DETECT_MAX_SIDE = 1280
 # 썸네일 긴 변 크기
 _THUMB_MAX_SIDE = 320
 
 
+# 이미지가 아니거나 미지원 형식일 때 발생
 class UnsupportedImageError(ValueError):
     """이미지가 아니거나 지원하지 않는 형식일 때"""
 
 
-# ---------------------------------------------------------------------
-# 모델 준비
-# ---------------------------------------------------------------------
-
+# 파일 해시 계산
 def _sha256_file(path: str) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -78,7 +74,7 @@ def _sha256_file(path: str) -> str:
     return h.hexdigest()
 
 
-# 모델 파일이 없거나 깨졌으면 OpenCV Zoo에서 받아 해시를 확인한 뒤 경로를 반환한다
+# 모델이 없거나 깨졌으면 다운로드 후 경로 반환
 def ensure_model(filename: str) -> str:
     url, expected = _MODELS[filename]
     path = os.path.join(MODEL_DIR, filename)
@@ -102,7 +98,7 @@ _detector = None
 _recognizer = None
 
 
-# 모델을 한 번만 불러 (검출기, 인식기)를 반환한다. 검출기는 입력 크기를 바꿔 쓰므로 호출하는 쪽에서 _lock을 잡는다.
+# 검출기와 인식기를 한 번만 로드
 def _models():
     global _detector, _recognizer
     if _detector is None:
@@ -113,11 +109,7 @@ def _models():
     return _detector, _recognizer
 
 
-# ---------------------------------------------------------------------
-# 이미지 읽기
-# ---------------------------------------------------------------------
-
-# 바이트를 열어 (회전 보정한 RGB 이미지, MIME, 원본 Pillow 이미지)를 반환한다. 지원하지 않으면 UnsupportedImageError.
+# 회전을 보정한 RGB 이미지 열기
 def open_image(data: bytes):
     if not data:
         raise UnsupportedImageError("빈 파일입니다.")
@@ -137,11 +129,11 @@ def open_image(data: bytes):
     return rgb, ALLOWED_FORMATS[fmt], img
 
 
-# EXIF 촬영일(DateTimeOriginal → DateTime)을 datetime으로 반환한다 (없으면 None)
+# EXIF 촬영일 읽기, 없으면 None
 def read_taken_at(img: Image.Image):
     try:
         exif = img.getexif()
-        raw = exif.get_ifd(0x8769).get(0x9003) or exif.get(0x0132)  # DateTimeOriginal, DateTime
+        raw = exif.get_ifd(0x8769).get(0x9003) or exif.get(0x0132)
         if not raw:
             return None
         return datetime.datetime.strptime(str(raw).strip("\x00 "), "%Y:%m:%d %H:%M:%S")
@@ -149,7 +141,7 @@ def read_taken_at(img: Image.Image):
         return None
 
 
-# 긴 변 320px JPEG 썸네일 바이트를 만든다
+# JPEG 썸네일 생성
 def make_thumbnail(rgb: Image.Image) -> bytes:
     thumb = rgb.copy()
     thumb.thumbnail((_THUMB_MAX_SIDE, _THUMB_MAX_SIDE))
@@ -158,11 +150,7 @@ def make_thumbnail(rgb: Image.Image) -> bytes:
     return buf.getvalue()
 
 
-# ---------------------------------------------------------------------
-# 얼굴 → 벡터
-# ---------------------------------------------------------------------
-
-# 회전 보정한 RGB 이미지에서 얼굴들을 찾아 [{bbox:(x,y,w,h), score, embedding(128, L2 정규화)}]를 큰 얼굴 순으로 반환한다
+# 얼굴 위치와 벡터를 큰 얼굴 순으로 반환
 def extract_faces(rgb: Image.Image) -> list:
     bgr = cv2.cvtColor(np.asarray(rgb), cv2.COLOR_RGB2BGR)
     h, w = bgr.shape[:2]
@@ -178,13 +166,12 @@ def extract_faces(rgb: Image.Image) -> list:
 
         faces = []
         for det in dets:
-            # alignCrop은 검출한 이미지(small) 좌표의 det을 그대로 쓴다
             aligned = recognizer.alignCrop(small, det)
             vec = recognizer.feature(aligned).flatten().astype(np.float32)
             norm = float(np.linalg.norm(vec))
             if norm == 0:
                 continue
-            x, y, bw, bh = (det[:4] / scale).tolist()  # 원본 좌표로 되돌림
+            x, y, bw, bh = (det[:4] / scale).tolist()  # 원본 좌표로 변환
             faces.append({
                 "bbox": (max(0, round(x)), max(0, round(y)), round(bw), round(bh)),
                 "score": float(det[-1]),
@@ -195,16 +182,18 @@ def extract_faces(rgb: Image.Image) -> list:
     return faces
 
 
-# 벡터 ↔ DB 바이트 (float32 리틀엔디언, 128차원 = 512바이트)
+# 벡터를 DB 저장용 바이트로 변환
 def embedding_to_bytes(vec: np.ndarray) -> bytes:
     return np.asarray(vec, dtype="<f4").tobytes()
 
 
+# DB 바이트를 벡터로 변환
 def bytes_to_embedding(raw: bytes) -> np.ndarray:
     return np.frombuffer(raw, dtype="<f4")
 
 
 if __name__ == "__main__":
+    # 모델 사전 다운로드: python -m util.face_embedder --download
     if "--download" in sys.argv:
         for name in _MODELS:
             print(ensure_model(name))

@@ -1,6 +1,5 @@
-# parquet의 대화 블록을 파싱해 어조를 판별하고, 참여자별 메시지 이력·LLM 프로필·키워드 통계를 병렬로 생성해 저장한다.
-
-# Parses conversation blocks from parquet to classify tone, then generates and saves per-participant message history, LLM profiles, and keyword statistics in parallel.
+# 참여자 프로필과 키워드 통계를 만드는 파일이다.
+# This file creates participant profiles and keyword statistics.
 
 import os
 import re
@@ -16,15 +15,13 @@ client = OpenAI(
     api_key=os.getenv("LLM_API_KEY"),
 )
 
-# build_message_blocks()가 쓰는 대화 내용 줄 포맷과 대응:
-#   "HH:MM 발신자: 메시지"          -> sender/text
-#   "HH:MM [알림] 메시지"           -> sys_text (입장/퇴장 등 시스템 메시지)
+# 대화 줄 형식: HH:MM 발신자: 메시지 또는 HH:MM [알림] 메시지
 _MSG_LINE_RE = re.compile(
     r'^(?P<time>\d{2}:\d{2})\s+(?:\[알림\]\s?(?P<sys_text>.*)|(?P<sender>[^:\n]+?):\s(?P<text>.*))$'
 )
 
 
-# documents.parquet을 훑어 대화 블록 하나당 dict(block_id/방이름/날짜/참여자/messages)로 파싱한 리스트를 반환한다
+# parquet을 대화 블록 목록으로 변환
 def _parse_message_blocks_from_parquet(paths) -> list[dict]:
     import pandas as pd
 
@@ -63,7 +60,7 @@ def _parse_message_blocks_from_parquet(paths) -> list[dict]:
         body_match = re.search(r'\[대화 내용\]\s*\n(.*?)(?:\n=+|\Z)', text, re.DOTALL)
         body = body_match.group(1) if body_match else ""
 
-        #  새 "HH:MM ...:" 줄이 나올 때까지는 직전 메시지의 연속으로 본다
+        # 새 형식이 나오기 전 줄은 직전 메시지에 연결
         messages = []
         for line in body.splitlines():
             m = _MSG_LINE_RE.match(line)
@@ -92,7 +89,7 @@ def _parse_message_blocks_from_parquet(paths) -> list[dict]:
     return blocks
 
 
-# 하루치 대화 텍스트를 LLM에 넘겨 어조를 friendly / not_friendly로 판별한다
+# LLM으로 하루 대화 어조 판별
 def _classify_message_tone_with_llm(text: str) -> str:
     if not text.strip():
         return "not_friendly"
@@ -130,7 +127,7 @@ def _classify_message_tone_with_llm(text: str) -> str:
     return "friendly" if answer == "friendly" else "not_friendly"
 
 
-# 참여자별 메시지 이력(시간·내용)을 JSON으로 저장한다 (프로필 생성용 원본 데이터, rewrite/append)
+# 참여자별 메시지 이력 저장
 def _save_chatroom_people_messages(paths, mode: str = "rewrite"):
     blocks = _parse_message_blocks_from_parquet(paths)
 
@@ -170,7 +167,7 @@ def _save_chatroom_people_messages(paths, mode: str = "rewrite"):
     print(f"[MSG_STATS] ({mode}) 참여자 {len(people)}명 메시지 이력 저장 완료 → {paths.CHATROOM_PEOPLE_MESSAGES_PATH}")
 
 
-# chatroom_people_messages.json의 전체 메시지 수를 합산해 반환한다 (시스템 메시지 제외)
+# 전체 메시지 수 계산
 def count_total_messages(paths) -> int:
     if not os.path.exists(paths.CHATROOM_PEOPLE_MESSAGES_PATH):
         return 0
@@ -179,7 +176,7 @@ def count_total_messages(paths) -> int:
     return sum(len(messages) for messages in people.values())
 
 
-# 참여자별 메시지 이력을 LLM에 넘겨 {이름: 프로필 문장} dict를 생성한다 (DB 저장은 호출자 담당)
+# LLM으로 참여자 프로필 생성
 def generate_chatroom_people_descriptions(paths) -> dict:
     if not os.path.exists(paths.CHATROOM_PEOPLE_MESSAGES_PATH):
         print("[MSG_PROFILES] 참여자 메시지 이력 없음 → 프로필 생성 건너뜀")
@@ -192,7 +189,7 @@ def generate_chatroom_people_descriptions(paths) -> dict:
 
     MAX_MESSAGES_FOR_PROMPT = 80
 
-    # 참여자 한 명의 최근 메시지 이력으로 프로필 생성 프롬프트를 만든다
+    # 프로필 생성 프롬프트 작성
     def _build_prompt(name, messages):
         ordered = sorted(messages, key=lambda m: m["datetime"])
         sample = ordered[-MAX_MESSAGES_FOR_PROMPT:]
@@ -207,7 +204,7 @@ def generate_chatroom_people_descriptions(paths) -> dict:
 자주 하는 이야기: <주로 어떤 주제/내용의 메시지를 보내는지 한 문장으로>
 말투: <반말/존댓말, 이모티콘 사용 등 말투 특징을 한 문장으로>""".strip()
 
-    # 참여자 한 명의 프로필을 LLM으로 생성해 (이름, 설명)을 반환한다
+    # 참여자 한 명의 프로필 생성
     def _call_llm(name, messages):
         prompt = _build_prompt(name, messages)
         last_desc = None
@@ -236,7 +233,7 @@ def generate_chatroom_people_descriptions(paths) -> dict:
                 print(f"[MSG_PROFILES] 형식 검증 실패 ({name}, {attempt}/3번째 시도): {desc!r} ({issue})")
             except Exception as e:
                 print(f"[MSG_PROFILES] LLM 호출 실패 ({name}, {attempt}/3번째 시도): {e}")
-        # 3번 다 검증에 실패해도 완전히 비우는 것보다는 마지막 결과라도 반환한다.
+        # 검증에 계속 실패하면 마지막 결과 반환
         return name, last_desc
 
     targets = [(name, msgs) for name, msgs in people.items() if msgs]
@@ -254,7 +251,7 @@ def generate_chatroom_people_descriptions(paths) -> dict:
     return descriptions
 
 
-# generate_chatroom_people_descriptions() 결과({이름: description})를 2차 LLM 호출로 한 문장 소개(short_bio)로 압축해 {이름: 문장}으로 반환한다
+# 프로필을 한 문장 소개로 압축
 def generate_chatroom_people_short_bios(descriptions: dict) -> dict:
     from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -262,7 +259,7 @@ def generate_chatroom_people_short_bios(descriptions: dict) -> dict:
     if not targets:
         return {}
 
-    # 완성된 참여자 description으로 한 문장 소개 프롬프트를 만든다
+    # 한 문장 소개 프롬프트 작성
     def _build_prompt(name, description):
         return f"""다음은 '{name}'님에 대해 이미 생성된 채팅 프로필입니다.
 
@@ -275,6 +272,7 @@ def generate_chatroom_people_short_bios(descriptions: dict) -> dict:
 - 예시: "꼼꼼하고 계획적인 성격의 친구입니다.", "이모티콘을 자주 쓰는 유쾌한 성격입니다."
 - 다른 설명, 따옴표, 접두어 없이 문장 하나만 출력하세요.""".strip()
 
+    # 참여자 한 명의 소개 생성
     def _call_llm(name, description):
         last_bio = None
         feedback = None
@@ -302,7 +300,7 @@ def generate_chatroom_people_short_bios(descriptions: dict) -> dict:
                 print(f"[MSG_SHORT_BIO] 형식 검증 실패 ({name}, {attempt}/3번째 시도): {bio!r} ({feedback})")
             except Exception as e:
                 print(f"[MSG_SHORT_BIO] LLM 호출 실패 ({name}, {attempt}/3번째 시도): {e}")
-        # 3번 다 검증에 실패해도 완전히 비우는 것보다는 마지막 결과라도 반환한다.
+        # 검증에 계속 실패하면 마지막 결과 반환
         return name, last_bio
 
     short_bios: dict[str, str] = {}
@@ -317,7 +315,7 @@ def generate_chatroom_people_short_bios(descriptions: dict) -> dict:
     return short_bios
 
 
-# 블록마다 참여자별 메시지에서 LLM 키워드를 뽑아 언급 횟수를 집계해 JSON으로 저장한다 (rewrite/append)
+# 참여자별 키워드 언급 수 저장
 def _save_message_keyword_stats(paths, mode: str = "rewrite"):
     from util.extract_statics import extract_keywords_with_llm
 
@@ -349,7 +347,7 @@ def _save_message_keyword_stats(paths, mode: str = "rewrite"):
             if not body:
                 continue
 
-            # 실제 키워드 언급 횟수는 이 사람이 이 블록에서 보낸 메시지 원문에서 직접 센다
+            # 언급 횟수는 원문에서 직접 계산
             keywords = extract_keywords_with_llm(body)
             for kw in keywords:
                 occurrence = sum(text.count(kw) for text in texts)
@@ -374,7 +372,7 @@ def _save_message_keyword_stats(paths, mode: str = "rewrite"):
     print(f"[MSG_KEYWORD] ({mode}) 키워드 {len(keyword_stats)}개 저장 완료 → {paths.MESSAGE_KEYWORDS_PATH}")
 
 
-# 참여자 메시지 이력 저장과 키워드 통계 저장을 병렬로 실행하는 메신저 통계 파이프라인
+# 이력 저장과 키워드 통계를 병렬 실행
 def _extract_message_statics_pipeline(paths, mode: str = "rewrite"):
     os.makedirs(paths.MAIL_STATICS_PATH, exist_ok=True)
     _run_and_join([
