@@ -1,2 +1,2 @@
-# 파이썬은 src/app.py를 독립 파일로 보고 실행하기 때문에 다른 모듈을 import 핟때 src 패키지를 못찾음
-# 이 파일은 위 문제를 해결하기 위한 빈 파일
+# 상위 폴더 실행 시 모듈을 찾을 수 있도록 패키지로 만드는 파일이다.
+# This file marks the folder as a package so its modules can be imported.
