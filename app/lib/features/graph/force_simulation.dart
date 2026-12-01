@@ -1,7 +1,10 @@
+// 그래프 노드 위치를 힘 모델로 계산하는 파일이다.
+// This file computes node positions of the graph with a force model.
+
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-// MailGrapher(D3)와 같은 힘 모델로 노드 위치를 계산하는 시뮬레이션
+// D3 방식의 힘 시뮬레이션
 class ForceSimulation {
   ForceSimulation({required this.radius, required List<(int, int)> links, List<(double, double)?>? seed})
       : n = radius.length,
@@ -13,7 +16,7 @@ class ForceSimulation {
     vy = Float64List(n);
     fx = List<double?>.filled(n, null);
     fy = List<double?>.filled(n, null);
-    // 처음 위치: 이전 위치가 있으면 그대로, 없으면 해바라기 모양으로 흩뿌린다
+    // 이전 위치가 없으면 해바라기 모양으로 초기 배치
     for (var i = 0; i < n; i++) {
       final s = seed != null && i < seed.length ? seed[i] : null;
       if (s != null) {
@@ -42,20 +45,17 @@ class ForceSimulation {
     }
   }
 
-  // 노드 개수
   final int n;
-  // 노드별 반지름 (겹치지 않게 밀어내는 기준)
   final List<double> radius;
-  // 노드 위치와 속도
   late final Float64List x, y, vx, vy;
-  // 손가락으로 붙잡은 노드의 고정 좌표 (없으면 null)
+  // 붙잡은 노드의 고정 좌표
   late final List<double?> fx, fy;
   final Int32List _ls, _lt;
   late final Float64List _strength, _bias;
 
-  // 시뮬레이션 열기: 1에서 시작해 0으로 식는다
+  // 1에서 시작해 0으로 식는 열기값
   double alpha = 1;
-  // 드래그 중에는 0.3으로 유지해 이웃이 계속 따라오게 한다
+  // 드래그 중에는 0.3 유지
   double alphaTarget = 0;
   static const _alphaMin = 0.001;
   static const _alphaDecay = 0.0228;
@@ -64,18 +64,19 @@ class ForceSimulation {
   static const _chargeMaxD2 = 500.0 * 500.0;
   final math.Random _rnd = math.Random(7);
 
-  // 더 이상 움직일 일이 없는 상태인지
+  // 움직임 종료 여부
   bool get isIdle => alpha < _alphaMin && alphaTarget == 0;
 
-  // 식어 가던 시뮬레이션을 다시 데운다
+  // 시뮬레이션 재가열
   void reheat(double a) => alpha = math.max(alpha, a);
 
+  // 겹친 노드 분리용 미세한 흔들림
   double _jitter() => (_rnd.nextDouble() - 0.5) * 1e-6;
 
-  // 한 걸음 계산: 연결 당김, 서로 밀어냄, 겹침 방지, 중심 맞춤
+  // 당김, 밀어냄, 겹침 방지, 중심 맞춤을 한 단계 계산
   void tick() {
     alpha += (alphaTarget - alpha) * _alphaDecay;
-    // 연결된 노드끼리 일정 거리로 당기는 힘
+    // 연결 노드를 당기는 힘
     for (var k = 0; k < _ls.length; k++) {
       final s = _ls[k], t = _lt[k];
       var dx = x[t] + vx[t] - x[s] - vx[s];
@@ -94,7 +95,7 @@ class ForceSimulation {
       vx[s] += dx * (1 - b);
       vy[s] += dy * (1 - b);
     }
-    // 모든 쌍에 반발력을 주고 겹치면 더 벌린다
+    // 모든 쌍의 반발력, 겹치면 추가로 밀어냄
     for (var i = 0; i < n; i++) {
       for (var j = i + 1; j < n; j++) {
         var dx = x[j] - x[i];
@@ -122,7 +123,7 @@ class ForceSimulation {
         }
       }
     }
-    // 전체 무게중심을 원점으로 되돌리는 힘
+    // 무게중심을 원점으로 이동
     var cx = 0.0, cy = 0.0;
     for (var i = 0; i < n; i++) {
       cx += x[i];
@@ -132,7 +133,7 @@ class ForceSimulation {
       cx /= n;
       cy /= n;
     }
-    // 속도 감쇠 후 위치 갱신 (붙잡은 노드는 고정)
+    // 속도 감쇠 후 위치 갱신, 고정 노드 제외
     for (var i = 0; i < n; i++) {
       x[i] -= cx;
       y[i] -= cy;

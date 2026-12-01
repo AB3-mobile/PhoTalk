@@ -1,3 +1,6 @@
+// 월별 요약, 연락처, 키워드를 보여 주는 히스토리 화면을 담당하는 파일이다.
+// This file handles the history screen with monthly summaries, contacts and keywords.
+
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -17,10 +20,11 @@ import '../collect/widgets/person_avatar.dart';
 import '../menu/app_menu_drawer.dart';
 import '../search/search_panel.dart';
 
-// 히스토리 화면(My Time): 대화방과 연도·월을 고르면 그 달의 주요 사건 요약, 주요 연락처, 키워드 순위를 보여 준다
+// 히스토리 화면
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
 
+  // 상태 객체 생성
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
 }
@@ -28,41 +32,36 @@ class HistoryScreen extends StatefulWidget {
 class _HistoryScreenState extends State<HistoryScreen> {
   List<Chatroom> _rooms = [];
   String? _roomId;
-  // 기간("2026-08")별 요약과 키워드 순위
   Map<String, HistorySummary> _summaries = {};
   Map<String, List<KeywordCount>> _keywords = {};
-  // 데이터가 있는 기간들 (오름차순)과 지금 고른 연도·월
   List<String> _periods = [];
   int? _year;
   int? _month;
   bool _loading = true;
   String? _error;
-  // 일별 그래프를 보고 있는 키워드 (없으면 키워드 목록)와 월별로 받아 둔 일별 키워드
   String? _detail;
   final Map<String, Map<String, List<KeywordCount>>> _dailyCache = {};
   bool _dailyLoading = false;
   bool _dailyFailed = false;
-  // 일별 그래프에서 고른 막대(일)와 날짜·키워드별로 받아 둔 언급자 목록
   int? _selDay;
   final Map<String, List<KeywordMentioner>> _mentionCache = {};
   bool _mentionFailed = false;
-  // 대화방을 빠르게 바꿨을 때 늦게 온 응답을 버리기 위한 번호
+  // 늦게 온 응답을 버리기 위한 번호
   int _token = 0;
-  // 연락처 이름별 얼굴 사진 (서버에 저장된 얼굴이 있는 사람만 들어 있다)
   final Map<String, Uint8List> _faces = {};
-  // 열려 있는 연도·월 드롭다운 (없으면 null)과 알약 줄의 위치를 재기 위한 키
   _Drop? _drop;
   double _pillsTop = 0;
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _pillsKey = GlobalKey();
 
+  // 초기값 설정
   @override
   void initState() {
     super.initState();
     _init();
   }
 
-  // 대화방 목록을 읽고 인덱싱된 첫 대화방의 히스토리를 불러온다
+  // 첫 대화방의 히스토리 불러오기
   Future<void> _init() async {
     setState(() {
       _loading = true;
@@ -84,7 +83,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     await _load(id);
   }
 
-  // 한 대화방의 월별 요약과 키워드를 읽어 가장 최근 달을 고른다
+  // 월별 요약과 키워드 조회 후 최근 달 선택
   Future<void> _load(String roomId) async {
     final repo = context.read<HistoryRepository>();
     final token = ++_token;
@@ -121,7 +120,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
-  // 연락처들의 얼굴 사진을 서버에서 받아 둔다 (사진이 없거나 실패하면 기본 아바타로 남는다)
+  // 연락처 얼굴 사진 조회, 실패 시 기본 아바타
   Future<void> _loadFaces(Set<String> names) async {
     final repo = context.read<PhotoRepository>();
     await Future.wait(names.map((name) async {
@@ -132,20 +131,21 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }));
   }
 
-  // "2026-08" 모양의 기간으로 연도와 월을 맞춘다
+  // 기간 문자열로 연도와 월 설정
   void _select(String period) {
     final p = period.split('-');
     _year = int.parse(p[0]);
     _month = int.parse(p[1]);
   }
 
+  // 선택한 기간 문자열
   String get _key => '$_year-${_month.toString().padLeft(2, '0')}';
-  // 데이터가 있는 연도들
+  // 데이터가 있는 연도
   List<int> get _years => {for (final p in _periods) int.parse(p.split('-')[0])}.toList();
-  // 고른 연도에서 데이터가 있는 월들
+  // 선택 연도의 데이터가 있는 월
   List<int> get _months => [for (final p in _periods) if (p.startsWith('$_year-')) int.parse(p.split('-')[1])];
 
-  // 연도를 바꾸면 그 해의 가장 최근 달로 맞춘다
+  // 연도 변경 시 가장 최근 달 선택
   void _pickYear(int y) {
     setState(() {
       _year = y;
@@ -155,7 +155,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     });
   }
 
-  // 키워드를 누르면 그 달의 일별 언급 횟수를 (아직 없으면) 받아 와서 상세 그래프로 바꾼다
+  // 키워드의 일별 언급 상세 열기
   Future<void> _openDetail(String word) async {
     final month = _key;
     final roomId = _roomId!;
@@ -183,10 +183,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
-  // 고른 키워드·날짜의 언급자 캐시 키
+  // 언급자 캐시 키
   String _mentionKey(int day) => '$_detail|$_key-${day.toString().padLeft(2, '0')}';
 
-  // 막대를 누르면 그 날 언급한 사람을 (아직 없으면) 받아 오고, 같은 막대를 다시 누르면 선택을 푼다
+  // 막대 선택 시 언급자 조회, 다시 누르면 해제
   Future<void> _selectBar(int day) async {
     if (_selDay == day) {
       setState(() => _selDay = null);
@@ -210,7 +210,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
-  // 지금 고른 달에서 키워드가 언급된 날(일)과 횟수 목록
+  // 선택한 달의 언급 날짜와 횟수
   List<(int, int)> _daysOf(String word) {
     final daily = _dailyCache[_key] ?? const <String, List<KeywordCount>>{};
     final dates = daily.keys.toList()..sort();
@@ -223,7 +223,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return result;
   }
 
-  // 다른 대화방을 고르는 목록을 아래에서 띄운다
+  // 대화방 선택 목록 표시
   Future<void> _pickRoom() async {
     final indexed = _rooms.where((r) => r.indexed).toList();
     final list = indexed.isNotEmpty ? indexed : _rooms;
@@ -251,6 +251,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (picked != null && picked != _roomId) _load(picked);
   }
 
+  // 현재 대화방 이름
   String _roomName() {
     for (final r in _rooms) {
       if (r.id == _roomId) return r.name;
@@ -258,10 +259,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return '대화방';
   }
 
-  // 연도·월 알약을 보여 줄 수 있는 상태인지
+  // 연도와 월 선택 표시 여부
   bool get _showPills => !_loading && _error == null && _periods.isNotEmpty;
 
-  // 드롭다운을 열거나 닫는다 (열 때 알약 줄의 위치를 재서 어두운 막 위에 다시 그린다)
+  // 드롭다운 열기와 닫기
   void _openDrop(_Drop d) {
     if (_drop == d) {
       setState(() => _drop = null);
@@ -275,8 +276,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
     setState(() => _drop = d);
   }
 
-  // 연도·월 알약 두 개 (top이 true면 어두운 막 위에 그리는 것이라 열린 목록 패널도 함께 낸다)
+  // 연도와 월 선택 알약, top이면 목록 패널 포함
   Widget _pills(bool top) {
+    // 알약 하나와 목록 패널 구성
     Widget column(_Drop d, String label, List<(String, int)> items, int selected, ValueChanged<int> onSelected) {
       return Expanded(
         child: Column(
@@ -313,6 +315,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -341,7 +344,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     ],
                   ),
                 ),
-                // 지금 보고 있는 대화방 (누르면 다른 대화방 선택)
+                // 현재 대화방, 누르면 변경
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Padding(
@@ -372,7 +375,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 Expanded(child: _body()),
               ],
             ),
-            // 드롭다운이 열리면 화면을 어둡게 하고 그 위에 알약과 목록 패널을 다시 그린다
+            // 드롭다운이 열리면 배경을 어둡게 처리
             if (_drop != null) ...[
               Positioned.fill(
                 child: GestureDetector(onTap: () => setState(() => _drop = null), child: Container(color: const Color(0x331E2A4A))),
@@ -385,7 +388,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  // 불러오는 중·실패·데이터 없음·정상에 맞는 본문을 만든다
+  // 상태에 맞는 본문
   Widget _body() {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null || _periods.isEmpty) {
@@ -405,7 +408,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
-        // 아래(키워드) 카드를 먼저 그리고 위(요약) 카드를 나중에 그려, 연락처 말풍선이 키워드 카드 위로 나오게 한다
+        // 말풍선이 위에 오도록 키워드 카드를 먼저 그림
         Column(
           verticalDirection: VerticalDirection.up,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -437,10 +440,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 }
 
-// 열 수 있는 드롭다운 종류
+// 드롭다운 종류
 enum _Drop { year, month }
 
-// 연도·월을 고르는 하얀 알약 (열리면 오른쪽 화살표가 파란 원의 위쪽 화살표로 바뀐다)
+// 연도와 월 선택 알약
 class _DropPill extends StatelessWidget {
   const _DropPill({required this.label, required this.open, required this.onTap});
 
@@ -448,6 +451,7 @@ class _DropPill extends StatelessWidget {
   final bool open;
   final VoidCallback onTap;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -471,15 +475,16 @@ class _DropPill extends StatelessWidget {
   }
 }
 
-// 알약 아래에 열리는 하얀 목록 패널 (고른 항목은 파란색, 5개를 넘으면 스크롤)
+// 선택 목록 패널, 5개 초과 시 스크롤
 class _DropPanel extends StatefulWidget {
   const _DropPanel({required this.items, required this.selected, required this.onSelected});
 
-  // (보여 줄 글자, 값) 목록
+  // 표시 글자와 값 목록
   final List<(String, int)> items;
   final int selected;
   final ValueChanged<int> onSelected;
 
+  // 상태 객체 생성
   @override
   State<_DropPanel> createState() => _DropPanelState();
 }
@@ -489,20 +494,23 @@ class _DropPanelState extends State<_DropPanel> {
   static const double _gap = 4;
   late final ScrollController _scroll;
 
+  // 초기값 설정
   @override
   void initState() {
     super.initState();
-    // 고른 항목이 목록 가운데쯤 보이도록 처음 스크롤 위치를 맞춘다
+    // 선택 항목이 가운데 보이도록 스크롤 위치 설정
     final index = widget.items.indexWhere((e) => e.$2 == widget.selected);
     _scroll = ScrollController(initialScrollOffset: index <= 2 ? 0 : (index - 2) * (_itemHeight + _gap));
   }
 
+  // 자원 해제
   @override
   void dispose() {
     _scroll.dispose();
     super.dispose();
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -539,38 +547,38 @@ class _DropPanelState extends State<_DropPanel> {
   }
 }
 
-// 주요 사건 요약 글과 주요 연락처가 들어 있는 하얀 카드 (연락처를 누르면 소개 말풍선이 뜬다)
+// 요약과 주요 연락처 카드
 class _SummaryCard extends StatefulWidget {
   const _SummaryCard({super.key, required this.summary, required this.faces});
 
   final HistorySummary? summary;
-  // 이름별 얼굴 사진 (없는 사람은 기본 아바타)
   final Map<String, Uint8List> faces;
 
+  // 상태 객체 생성
   @override
   State<_SummaryCard> createState() => _SummaryCardState();
 }
 
 class _SummaryCardState extends State<_SummaryCard> {
-  // 말풍선을 보고 있는 연락처 번호 (없으면 null)
   int? _sel;
 
   static const double _avatar = 48;
   static const double _gap = 14;
   static const double _runGap = 12;
-  // 아바타 + 이름 한 줄의 높이
   static const double _itemHeight = 48 + 6 + 18;
   static const double _bubbleWidth = 230;
 
-  // 요약 칸 전용 스크롤 (바깥 화면 스크롤과 겹치지 않게 따로 둔다)
+  // 바깥 화면과 분리한 요약 전용 스크롤
   final ScrollController _summaryScroll = ScrollController();
 
+  // 자원 해제
   @override
   void dispose() {
     _summaryScroll.dispose();
     super.dispose();
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final summary = widget.summary;
@@ -583,7 +591,7 @@ class _SummaryCardState extends State<_SummaryCard> {
         children: [
           Text('주요 사건 요약', style: appText(16, weight: FontWeight.w700)),
           const SizedBox(height: 14),
-          // 글이 길면 이 칸 안에서만 스크롤한다
+          // 긴 글은 칸 안에서 스크롤
           SizedBox(
             height: 84,
             child: Scrollbar(
@@ -612,7 +620,7 @@ class _SummaryCardState extends State<_SummaryCard> {
     );
   }
 
-  // 연락처 아바타들과, 고른 연락처 아래에 뜨는 소개 말풍선
+  // 연락처 아바타와 소개 말풍선
   Widget _contacts(List<HistoryContact> contacts, double width) {
     final perRun = ((width + _gap) / (_avatar + _gap)).floor().clamp(1, 99);
     return Stack(
@@ -634,7 +642,7 @@ class _SummaryCardState extends State<_SummaryCard> {
                         alignment: Alignment.center,
                         children: [
                           _avatarOf(contacts[i].name, i),
-                          // 고른 연락처는 파란 테두리를 두른다
+                          // 선택한 연락처 테두리 강조
                           if (_sel == i)
                             Positioned(
                               left: -4,
@@ -668,14 +676,14 @@ class _SummaryCardState extends State<_SummaryCard> {
     );
   }
 
-  // 얼굴 사진이 있으면 원형 사진, 없으면 기본 아바타
+  // 얼굴 사진이 없으면 기본 아바타
   Widget _avatarOf(String name, int index) {
     final bytes = widget.faces[name];
     if (bytes == null) return PersonAvatar(index: index, size: _avatar);
     return ClipOval(child: Image.memory(bytes, width: _avatar, height: _avatar, fit: BoxFit.cover, gaplessPlayback: true));
   }
 
-  // 고른 연락처의 소개를 담은 말풍선 (위쪽 꼭지가 그 연락처를 가리킨다)
+  // 연락처 소개 말풍선
   Widget _bubble(HistoryContact c, int perRun, double width) {
     final row = _sel! ~/ perRun;
     final col = _sel! % perRun;
@@ -707,8 +715,9 @@ class _SummaryCardState extends State<_SummaryCard> {
   }
 }
 
-// 말풍선 위쪽의 작은 삼각형 꼭지를 그리는 페인터
+// 말풍선 꼭지 페인터
 class _UpArrow extends CustomPainter {
+  // 캔버스에 그리기
   @override
   void paint(Canvas canvas, Size size) {
     final path = Path()
@@ -719,18 +728,19 @@ class _UpArrow extends CustomPainter {
     canvas.drawPath(path, Paint()..color = AppColors.accent.withValues(alpha: 0.6)..style = PaintingStyle.stroke..strokeWidth = 1);
   }
 
+  // 다시 그릴지 판단
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-// 키워드 언급 순위를 가로 막대로 보여 주는 하얀 카드
+// 키워드 순위 카드
 class _KeywordCard extends StatelessWidget {
   const _KeywordCard({required this.keywords, required this.onTap});
 
   final List<KeywordCount> keywords;
-  // 키워드 한 줄을 눌렀을 때 (그 키워드의 글자를 넘긴다)
   final ValueChanged<String> onTap;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final max = keywords.isEmpty ? 1 : keywords.first.count;
@@ -780,7 +790,7 @@ class _KeywordCard extends StatelessWidget {
   }
 }
 
-// 키워드 하나의 일별 언급 횟수를 막대 그래프로 보여 주는 하얀 카드 ("키워드 목록"으로 돌아가는 버튼 포함)
+// 키워드 일별 막대 그래프 카드
 class _KeywordDetailCard extends StatelessWidget {
   const _KeywordDetailCard({
     required this.keyword,
@@ -796,11 +806,9 @@ class _KeywordDetailCard extends StatelessWidget {
   });
 
   final String keyword;
-  // (일, 언급 횟수) 목록 (언급이 있는 날만)
   final List<(int, int)> days;
   final bool loading;
   final bool failed;
-  // 고른 달(월)과 고른 막대의 일, 그날 언급자 (아직 받는 중이면 null), 받기 실패 여부
   final int month;
   final int? selectedDay;
   final List<KeywordMentioner>? mentioners;
@@ -808,6 +816,7 @@ class _KeywordDetailCard extends StatelessWidget {
   final ValueChanged<int> onBarTap;
   final VoidCallback onBack;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -873,12 +882,11 @@ class _KeywordDetailCard extends StatelessWidget {
   }
 }
 
-// 날짜별 막대 그래프: 점선 눈금 3줄, 막대 위 숫자, 아래 날짜
+// 날짜별 막대 그래프
 class _DailyBarChart extends StatelessWidget {
   const _DailyBarChart({required this.days, required this.selectedDay, required this.onBarTap, required this.tooltipTitle, required this.tooltipBody});
 
   final List<(int, int)> days;
-  // 고른 막대의 일 (없으면 null), 막대를 눌렀을 때, 툴팁에 쓸 제목과 본문
   final int? selectedDay;
   final ValueChanged<int> onBarTap;
   final String tooltipTitle;
@@ -889,7 +897,7 @@ class _DailyBarChart extends StatelessWidget {
 
   static const double _tipWidth = 176;
 
-  // 고른 막대 바로 위에 아래쪽 꼭지가 막대를 가리키는 툴팁을 놓는다
+  // 선택한 막대 위 툴팁 배치
   Widget _tooltip(double width, double slot, int top) {
     final i = days.indexWhere((d) => d.$1 == selectedDay);
     final centerX = _axisWidth + slot * (i + 0.5);
@@ -915,7 +923,7 @@ class _DailyBarChart extends StatelessWidget {
               ],
             ),
           ),
-          // 막대 쪽을 가리키는 아래쪽 꼭지
+          // 아래쪽 꼭지
           Align(
             alignment: Alignment(((centerX - left) / _tipWidth) * 2 - 1, 0),
             child: CustomPaint(size: const Size(12, 6), painter: _TipArrow()),
@@ -925,17 +933,18 @@ class _DailyBarChart extends StatelessWidget {
     );
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final maxCount = days.map((d) => d.$2).reduce((a, b) => a > b ? a : b);
-    // 눈금 맨 위 값: 4의 배수로 올림 (6이면 8, 눈금은 0·4·8)
+    // 눈금 최댓값은 4의 배수로 올림
     final top = ((maxCount + 3) ~/ 4) * 4;
     return LayoutBuilder(
       builder: (context, box) {
         final area = box.maxWidth - _axisWidth;
         final slot = area / days.length;
         final barWidth = (slot * 0.55).clamp(6.0, 42.0);
-        // 칸이 좁으면 날짜를 몇 개씩 건너뛰며 보여 준다
+        // 좁으면 날짜를 건너뛰며 표시
         final labelEvery = (20 / slot).ceil().clamp(1, 99);
         return Column(
           children: [
@@ -944,7 +953,7 @@ class _DailyBarChart extends StatelessWidget {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  // 점선 눈금과 왼쪽 숫자
+                  // 점선 눈금과 숫자
                   for (final level in [0.0, 0.5, 1.0])
                     Positioned(
                       left: 0,
@@ -957,7 +966,7 @@ class _DailyBarChart extends StatelessWidget {
                         ],
                       ),
                     ),
-                  // 막대와 위쪽 숫자
+                  // 막대와 숫자
                   Positioned(
                     left: _axisWidth,
                     right: 0,
@@ -975,7 +984,7 @@ class _DailyBarChart extends StatelessWidget {
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
-                                  // 고른 막대의 숫자는 툴팁에 나오므로 숨긴다
+                                  // 선택한 막대의 숫자는 숨김
                                   if (d.$1 != selectedDay) Text('${d.$2}', style: appText(11, weight: FontWeight.w700)),
                                   const SizedBox(height: 2),
                                   Container(
@@ -983,7 +992,7 @@ class _DailyBarChart extends StatelessWidget {
                                     height: (d.$2 / top * _height).clamp(2.0, _height),
                                     decoration: BoxDecoration(
                                       borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
-                                      // 막대를 고르면 나머지 막대는 연하게 만든다
+                                      // 나머지 막대는 연하게 표시
                                       gradient: LinearGradient(
                                         begin: Alignment.topCenter,
                                         end: Alignment.bottomCenter,
@@ -998,13 +1007,13 @@ class _DailyBarChart extends StatelessWidget {
                       ],
                     ),
                   ),
-                  // 고른 막대 위에 뜨는 어두운 툴팁
+                  // 선택 막대의 툴팁
                   if (selectedDay != null) _tooltip(box.maxWidth, slot, top),
                 ],
               ),
             ),
             const SizedBox(height: 6),
-            // 아래 날짜 (언급 있는 날만)
+            // 언급이 있는 날짜만 표시
             Row(
               children: [
                 const SizedBox(width: _axisWidth),
@@ -1026,8 +1035,9 @@ class _DailyBarChart extends StatelessWidget {
   }
 }
 
-// 가로 점선 한 줄을 그리는 페인터
+// 점선 페인터
 class _DashedLine extends CustomPainter {
+  // 캔버스에 그리기
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
@@ -1038,12 +1048,14 @@ class _DashedLine extends CustomPainter {
     }
   }
 
+  // 다시 그릴지 판단
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-// 툴팁 아래쪽의 작은 삼각형을 그리는 페인터
+// 삼각형 꼭지 페인터
 class _TipArrow extends CustomPainter {
+  // 캔버스에 그리기
   @override
   void paint(Canvas canvas, Size size) {
     final path = Path()
@@ -1054,6 +1066,7 @@ class _TipArrow extends CustomPainter {
     canvas.drawPath(path, Paint()..color = AppColors.textPrimary);
   }
 
+  // 다시 그릴지 판단
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

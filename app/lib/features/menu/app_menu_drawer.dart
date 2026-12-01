@@ -1,3 +1,6 @@
+// 왼쪽에서 열리는 공통 메뉴를 담당하는 파일이다.
+// This file handles the common side menu.
+
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
@@ -9,13 +12,13 @@ import '../people/people_screen.dart';
 import '../photo/photo_add_screen.dart';
 import '../search/search_page.dart';
 
-// 서비스 이름 아래에 표시할 팀 이름 (실제 팀 이름으로 바꿔 쓴다)
+// 메뉴에 표시할 팀 이름
 const String kTeamName = '고모프';
 
-// 왼쪽 메뉴에 들어가는 화면 목록
+// 메뉴 화면 목록
 enum AppMenuItem { collect, graph, photo, member, history, search }
 
-// 메뉴 항목의 이름과 아이콘을 돌려준다
+// 메뉴 항목의 이름과 아이콘 반환
 (String, IconData) _info(AppMenuItem i) {
   switch (i) {
     case AppMenuItem.collect:
@@ -33,19 +36,19 @@ enum AppMenuItem { collect, graph, photo, member, history, search }
   }
 }
 
-// 왼쪽에서 열리는 공통 메뉴: 서비스 이름, 닫기 버튼, 이동 항목(현재 화면은 파란색 강조)
+// 공통 메뉴
 class AppMenuDrawer extends StatelessWidget {
   const AppMenuDrawer({super.key, required this.current});
 
-  // 지금 보고 있는 화면 (이 항목이 파랗게 강조된다)
+  // 현재 화면
   final AppMenuItem current;
 
-  // 항목을 누르면 메뉴를 닫고 해당 화면으로 이동한다 (아직 없는 화면은 안내만 띄운다)
+  // 선택한 화면으로 이동
   void _go(BuildContext context, AppMenuItem item) {
     final nav = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     nav.pop();
-    // 사진 추가는 지금 화면 위에 열고, 끝나면 원래 화면으로 돌아온다
+    // 사진 추가는 현재 화면 위에 열고 복귀
     if (item == AppMenuItem.photo) {
       openPhotoAdd(nav.context);
       return;
@@ -61,11 +64,12 @@ class AppMenuDrawer extends StatelessWidget {
       messenger.showSnackBar(SnackBar(content: Text('${_info(item).$1} 화면은 다음 단계에서 연결해요')));
       return;
     }
-    // 시작 화면만 남기고 나머지 화면을 걷어 낸 뒤 새 화면을 연다
+    // 시작 화면만 남기고 새 화면 열기
     final target = page;
     nav.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => target), (r) => r.isFirst);
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Drawer(
@@ -78,7 +82,7 @@ class AppMenuDrawer extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 서비스 이름과 팀, 오른쪽 닫기 버튼
+              // 서비스 이름, 팀 이름, 닫기 버튼
               Row(
                 children: [
                   Container(
@@ -113,7 +117,7 @@ class AppMenuDrawer extends StatelessWidget {
     );
   }
 
-  // 메뉴 한 줄 (현재 화면이면 파란 배경에 흰 글자)
+  // 메뉴 한 줄, 현재 화면 강조
   Widget _tile(BuildContext context, AppMenuItem item) {
     final (label, icon) = _info(item);
     final on = item == current;

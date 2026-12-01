@@ -1,3 +1,6 @@
+// 지식 그래프를 힘 기반 배치로 그리고 조작하는 파일이다.
+// This file draws the knowledge graph with a force layout and handles interaction.
+
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -12,7 +15,7 @@ import '../../domain/models/graph_data.dart';
 import '../../domain/repositories/photo_repository.dart';
 import 'force_simulation.dart';
 
-// 노드 종류별 색 (서버 entity_type 기준)
+// 노드 종류별 색
 Color _typeColor(String t) {
   switch (t) {
     case 'CHATROOM':
@@ -56,48 +59,42 @@ String _typeLabel(String t) {
   }
 }
 
-// 서버가 준 지식 그래프를 힘 기반으로 배치해 보여 주는 화면 (MailGrapher 방식)
+// 지식 그래프 표시 위젯
 class ForceGraphView extends StatefulWidget {
   const ForceGraphView({super.key, required this.data});
 
   final GraphData data;
 
+  // 상태 객체 생성
   @override
   State<ForceGraphView> createState() => _ForceGraphViewState();
 }
 
 class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProviderStateMixin {
-  // 선택한 노드 종류 (비어 있으면 전부 보인다)
   late Set<String> _enabled;
-  // 지금 그려지는 노드와 선
   List<GraphDataNode> _nodes = [];
   List<(int, int)> _links = [];
   List<double> _weights = [];
   List<Set<int>> _adj = [];
   List<double> _radius = [];
   late ForceSimulation _sim;
-  // 화면 갱신 신호 (값이 바뀌면 다시 그린다)
   final ValueNotifier<int> _rev = ValueNotifier(0);
   late final Ticker _ticker;
-  // 확대 비율과 이동 (화면 좌표 = 월드 좌표 * 비율 + 이동)
+  // 화면 좌표는 월드 좌표에 비율을 곱하고 이동값을 더함
   double _scale = 1;
   Offset _offset = Offset.zero;
   Size _size = Size.zero;
   bool _needFit = true;
-  // 선택된 노드와 드래그 중인 노드 (없으면 -1)
   int _selected = -1;
   int _dragging = -1;
-  // 마우스를 올린 노드 (없으면 -1)
   int _hovered = -1;
-  // 인물 이름별 얼굴 사진 (업로드한 사진에서 얼굴만 잘라낸 것, 없으면 null)
   final Map<String, ui.Image?> _faces = {};
-  // 제스처 시작 시점의 값
   double _baseScale = 1;
   Offset _baseOffset = Offset.zero;
   Offset _startFocal = Offset.zero;
-  // 라벨 글자 그리기 캐시
   final Map<String, TextPainter> _labels = {};
 
+  // 초기값 설정
   @override
   void initState() {
     super.initState();
@@ -107,6 +104,7 @@ class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProvid
     _loadFaces();
   }
 
+  // 자원 해제
   @override
   void dispose() {
     for (final img in _faces.values) {
@@ -117,7 +115,7 @@ class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProvid
     super.dispose();
   }
 
-  // 한 프레임마다 시뮬레이션을 진행하고 식으면 멈춘다
+  // 프레임마다 시뮬레이션 진행, 식으면 정지
   void _onTick(Duration _) {
     if (_sim.isIdle) {
       _ticker.stop();
@@ -127,13 +125,13 @@ class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProvid
     _rev.value++;
   }
 
-  // 시뮬레이션을 깨워 계속 움직이게 한다
+  // 시뮬레이션 재가동
   void _wake(double alpha) {
     _sim.reheat(alpha);
     if (!_ticker.isActive) _ticker.start();
   }
 
-  // 켜 둔 종류만 골라 노드·선을 다시 만들고 시뮬레이션을 새로 돌린다
+  // 선택한 종류로 노드와 선 재구성
   void _rebuild() {
     final old = <String, (double, double)>{};
     if (_nodes.isNotEmpty) {
@@ -154,7 +152,7 @@ class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProvid
       adj[s].add(t);
       adj[t].add(s);
     }
-    // 노드 크기: 연결이 많을수록 크게 (제곱근 비례)
+    // 연결이 많을수록 큰 노드, 제곱근 비례
     var dMin = 1 << 30, dMax = 0;
     for (final n in nodes) {
       dMin = math.min(dMin, n.degree);
@@ -175,7 +173,7 @@ class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProvid
     _hovered = -1;
     _labels.clear();
     _sim = ForceSimulation(radius: radius, links: links, seed: [for (final n in nodes) old[n.id]]);
-    // 처음 보여 주기 전에 미리 돌려 어느 정도 자리를 잡아 둔다
+    // 첫 표시 전에 미리 배치 계산
     final warm = math.min(150, 40 + 4000000 ~/ math.max(1, nodes.length * nodes.length));
     for (var i = 0; i < warm && !_sim.isIdle; i++) {
       _sim.tick();
@@ -185,7 +183,7 @@ class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProvid
     _wake(0.3);
   }
 
-  // 그래프의 인물 노드마다 서버에서 얼굴 사진을 받아 둔다 (저장된 얼굴이 없는 사람은 null)
+  // 인물 노드의 얼굴 사진 조회
   Future<void> _loadFaces() async {
     final repo = context.read<PhotoRepository>();
     final names = {for (final n in widget.data.nodes) if (n.entityType == 'PERSON') n.label};
@@ -198,7 +196,7 @@ class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProvid
           img = (await codec.getNextFrame()).image;
         }
       } catch (_) {
-        // 서버에 연결이 안 되거나 사진이 깨졌으면 얼굴 없이 그린다
+      // 서버 연결 실패나 깨진 사진은 얼굴 없이 표시
       }
       if (!mounted) {
         img?.dispose();
@@ -209,16 +207,16 @@ class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProvid
     if (mounted) _rev.value++;
   }
 
-  // 얼굴을 보여 줄 노드 (마우스를 올린 노드, 없으면 선택한 노드)가 얼굴 사진이 있는 인물이면 그 번호, 아니면 -1
+  // 얼굴을 표시할 노드 번호, 없으면 -1
   int get _faceNode {
     final i = _hovered >= 0 ? _hovered : _selected;
     if (i < 0 || i >= _nodes.length || _nodes[i].entityType != 'PERSON') return -1;
     return _faces[_nodes[i].label] == null ? -1 : i;
   }
 
-  // 마우스가 움직이면 아래에 있는 노드를 기억하고 다시 그린다
+  // 마우스 아래 노드 저장 후 다시 그림
   void _onHover(PointerHoverEvent e) {
-    // 얼굴로 커진 노드 위에 있는 동안은 원래 크기를 벗어나도 그대로 둔다 (깜빡임 방지)
+    // 커진 노드 위에서는 상태 유지, 깜빡임 방지
     if (_hovered >= 0 && _faceNode == _hovered) {
       final w = _toWorld(e.localPosition);
       final r = math.max(_radius[_hovered], 36 / _scale);
@@ -227,17 +225,18 @@ class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProvid
     }
     final h = _hit(e.localPosition);
     if (h == _hovered) return;
-    setState(() => _hovered = h); // 마우스 모양(손가락)도 바꾼다
+    setState(() => _hovered = h);
     _rev.value++;
   }
 
+  // 마우스가 벗어나면 선택 해제
   void _onExit(PointerExitEvent _) {
     if (_hovered < 0) return;
     setState(() => _hovered = -1);
     _rev.value++;
   }
 
-  // 모든 노드가 한눈에 들어오도록 확대 비율과 위치를 맞춘다
+  // 전체 노드가 보이도록 비율과 위치 조정
   void _fit() {
     if (_size == Size.zero || _nodes.isEmpty) return;
     var minX = double.infinity, minY = double.infinity, maxX = -double.infinity, maxY = -double.infinity;
@@ -253,10 +252,10 @@ class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProvid
     _rev.value++;
   }
 
-  // 화면 좌표를 월드 좌표로 바꾼다
+  // 화면 좌표를 월드 좌표로 변환
   Offset _toWorld(Offset p) => (p - _offset) / _scale;
 
-  // 화면의 한 점 아래에 있는 노드 번호 (없으면 -1)
+  // 해당 위치의 노드 번호, 없으면 -1
   int _hit(Offset p) {
     final w = _toWorld(p);
     for (var i = _nodes.length - 1; i >= 0; i--) {
@@ -267,12 +266,13 @@ class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProvid
     return -1;
   }
 
-  // 탭하면 노드를 선택하고 빈 곳을 탭하면 해제한다
+  // 탭한 노드 선택, 빈 곳은 해제
   void _onTap(TapUpDetails d) {
     setState(() => _selected = _hit(d.localPosition));
     _rev.value++;
   }
 
+  // 제스처 시작값 저장
   void _onScaleStart(ScaleStartDetails d) {
     _baseScale = _scale;
     _baseOffset = _offset;
@@ -287,15 +287,16 @@ class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProvid
     }
   }
 
+  // 드래그, 이동, 확대 처리
   void _onScaleUpdate(ScaleUpdateDetails d) {
     if (_dragging >= 0) {
-      // 붙잡은 노드를 손가락 위치에 고정해 이웃이 끌려오게 한다
+      // 붙잡은 노드를 고정해 이웃이 따라오게 함
       final w = _toWorld(d.localFocalPoint);
       _sim.fx[_dragging] = w.dx;
       _sim.fy[_dragging] = w.dy;
       return;
     }
-    // 빈 곳은 이동, 두 손가락은 손가락 위치 기준으로 확대·축소
+    // 빈 곳은 이동, 두 손가락은 확대와 축소
     final s = (_baseScale * d.scale).clamp(0.05, 4.0);
     final world = (_startFocal - _baseOffset) / _baseScale;
     _scale = s;
@@ -303,7 +304,7 @@ class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProvid
     _rev.value++;
   }
 
-  // 마우스 휠·트랙패드 스크롤/핀치 신호를 받아 커서 위치 기준으로 확대·축소한다
+  // 휠과 트랙패드로 커서 기준 확대
   void _onPointerSignal(PointerSignalEvent e) {
     double factor;
     if (e is PointerScrollEvent) {
@@ -322,9 +323,10 @@ class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProvid
     });
   }
 
+  // 제스처 종료 처리
   void _onScaleEnd(ScaleEndDetails d) {
     if (_dragging >= 0) {
-      // 놓으면 고정을 풀고 시뮬레이션이 천천히 식게 한다
+      // 고정 해제 후 시뮬레이션 감속
       _sim.fx[_dragging] = null;
       _sim.fy[_dragging] = null;
       _sim.alphaTarget = 0;
@@ -332,7 +334,7 @@ class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProvid
     }
   }
 
-  // 노드 종류를 켜거나 끈다
+  // 노드 종류 켜기와 끄기
   void _toggle(String type) {
     setState(() {
       _enabled = _enabled.contains(type) ? ({..._enabled}..remove(type)) : {..._enabled, type};
@@ -340,6 +342,7 @@ class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProvid
     });
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final counts = <String, int>{};
@@ -349,7 +352,7 @@ class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProvid
     final types = counts.keys.toList()..sort((a, b) => counts[b]!.compareTo(counts[a]!));
     return Column(
       children: [
-        // 노드 종류를 체크로 고르는 드롭다운 (아무것도 고르지 않으면 전체 표시)
+        // 노드 종류 선택 드롭다운, 선택이 없으면 전체 표시
         Align(
           alignment: Alignment.centerLeft,
           child: Padding(
@@ -366,13 +369,11 @@ class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProvid
                   ),
               ],
               builder: (context, controller, _) => OutlinedButton(
-                // 오른쪽 여백을 줄여 화살표를 테두리에 가깝게 붙인다
                 style: OutlinedButton.styleFrom(padding: const EdgeInsets.only(left: 16, right: 4)),
                 onPressed: () => controller.isOpen ? controller.close() : controller.open(),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // 글자와 화살표 사이를 좁게 붙인다
                     Text(
                       _enabled.isEmpty ? '전체' : types.where(_enabled.contains).map(_typeLabel).join(', '),
                       style: appText(13, color: AppColors.textPrimary),
@@ -439,7 +440,7 @@ class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProvid
     );
   }
 
-  // 선택한 노드의 종류·이름·설명을 보여 주는 카드
+  // 선택한 노드 정보 카드
   Widget _infoCard(GraphDataNode n) {
     final desc = (n.description ?? '').trim();
     return Material(
@@ -466,13 +467,13 @@ class _ForceGraphViewState extends State<ForceGraphView> with SingleTickerProvid
   }
 }
 
-// 선과 노드와 이름을 캔버스에 그리는 페인터
+// 그래프 페인터
 class _ForcePainter extends CustomPainter {
   _ForcePainter(this.s) : super(repaint: s._rev);
 
   final _ForceGraphViewState s;
 
-  // 라벨 글자를 한 번만 만들어 재사용한다
+  // 라벨 재사용을 위한 캐시
   TextPainter _label(String text) {
     return s._labels.putIfAbsent(text, () {
       final t = text.length > 12 ? '${text.substring(0, 12)}…' : text;
@@ -483,6 +484,7 @@ class _ForcePainter extends CustomPainter {
     });
   }
 
+  // 캔버스에 그리기
   @override
   void paint(Canvas canvas, Size size) {
     final nodes = s._nodes;
@@ -497,7 +499,7 @@ class _ForcePainter extends CustomPainter {
     for (final w in s._weights) {
       wMax = math.max(wMax, w);
     }
-    // 선: 가중치가 클수록 굵게, 선택 중이면 연결된 선만 진하게
+    // 가중치가 클수록 굵은 선, 선택 시 연결선 강조
     final line = Paint()..style = PaintingStyle.stroke;
     for (var k = 0; k < s._links.length; k++) {
       final (a, b) = s._links[k];
@@ -507,7 +509,7 @@ class _ForcePainter extends CustomPainter {
         ..color = on ? AppColors.accent : AppColors.edgeThin.withValues(alpha: sel >= 0 ? 0.25 : 0.7);
       canvas.drawLine(Offset(sim.x[a], sim.y[a]), Offset(sim.x[b], sim.y[b]), line);
     }
-    // 노드: 종류별 색, 선택 중이면 이웃이 아닌 노드는 흐리게
+    // 종류별 색, 선택 시 이웃이 아닌 노드는 흐림
     final fill = Paint();
     for (var i = 0; i < nodes.length; i++) {
       final dim = sel >= 0 && i != sel && !near.contains(i);
@@ -518,7 +520,7 @@ class _ForcePainter extends CustomPainter {
         canvas.drawCircle(c, s._radius[i] + 3, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = AppColors.accent);
       }
     }
-    // 이름: 충분히 크게 보이는 노드와 선택·이웃 노드에만 쓴다 (얼굴로 커진 노드는 _paintFace가 원 아래에 따로 쓴다)
+    // 충분히 큰 노드와 선택 노드에만 이름 표시
     final faceNode = s._faceNode;
     for (var i = 0; i < nodes.length; i++) {
       if (i == faceNode) continue;
@@ -531,13 +533,13 @@ class _ForcePainter extends CustomPainter {
     canvas.restore();
   }
 
-  // 마우스를 올린(또는 선택한) 인물 노드를 크게 키워 그 안에 얼굴 사진을 그린다 (다른 노드보다 위에)
+  // 선택한 인물 노드를 키워 얼굴 표시
   void _paintFace(Canvas canvas) {
     final i = s._faceNode;
     if (i < 0) return;
     final img = s._faces[s._nodes[i].label]!;
     final c = Offset(s._sim.x[i], s._sim.y[i]);
-    // 확대 비율과 상관없이 화면에서 지름 약 72px 이상으로 보이게 한다
+    // 화면 지름 약 72px 이상 보장
     final r = math.max(s._radius[i], 36 / s._scale);
     final circle = Rect.fromCircle(center: c, radius: r);
 
@@ -558,11 +560,12 @@ class _ForcePainter extends CustomPainter {
       ..strokeWidth = 3 / s._scale
       ..color = _typeColor('PERSON'));
 
-    // 커진 원에 가려진 이름을 원 아래에 다시 쓴다
+    // 가려진 이름을 원 아래에 다시 표시
     final tp = _label(s._nodes[i].label);
     tp.paint(canvas, Offset(c.dx - tp.width / 2, c.dy + r + 3 / s._scale));
   }
 
+  // 다시 그릴지 판단
   @override
   bool shouldRepaint(covariant _ForcePainter old) => false;
 }
