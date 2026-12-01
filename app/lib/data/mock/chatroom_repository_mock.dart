@@ -1,3 +1,6 @@
+// 서버 없이 더미 데이터로 대화방 기능을 흉내 내는 파일이다.
+// This file simulates chatroom features with dummy data without a server.
+
 import '../../domain/models/chat_preview.dart';
 import '../../domain/models/chatroom.dart';
 import '../../domain/models/graph_build_status.dart';
@@ -6,8 +9,9 @@ import '../../domain/models/upload_status.dart';
 import '../../domain/repositories/chatroom_repository.dart';
 import 'mock_loader.dart';
 
-// 서버 없이 더미 JSON으로 동작하는 ChatroomRepository
+// 더미 JSON 기반 ChatroomRepository 구현
 class ChatroomRepositoryMock implements ChatroomRepository {
+  // 더미 대화방 목록 반환
   @override
   Future<List<Chatroom>> getChatrooms() async {
     final json = await loadMockJson('chatrooms') as Map<String, dynamic>;
@@ -17,6 +21,7 @@ class ChatroomRepositoryMock implements ChatroomRepository {
         .toList();
   }
 
+  // 더미 참여자 목록 반환
   @override
   Future<List<Person>> getPeople(String chatroomId) async {
     final json = await loadMockJson('people') as Map<String, dynamic>;
@@ -26,6 +31,7 @@ class ChatroomRepositoryMock implements ChatroomRepository {
         .toList();
   }
 
+  // 더미 참여자 정보 반환, ID가 있으면 한 명만 선택
   @override
   Future<List<Person>> getPersonDetail(
     String chatroomId, {
@@ -38,17 +44,18 @@ class ChatroomRepositoryMock implements ChatroomRepository {
     return people.where((p) => p.participantId == participantId).toList();
   }
 
-  // 서버 없이 업로드가 바로 끝난 것처럼 흉내 낸다
+  // 업로드 성공 흉내
   @override
   Future<String> uploadMessenger(
           {required String content, String? filename, String? roomName}) async =>
       'mock';
 
+  // 업로드 즉시 완료 상태 반환
   @override
   Future<UploadStatus> getUploadStatus(String jobId) async =>
       const UploadStatus(status: 'done', message: '완료');
 
-  // 서버 없이 고정된 샘플 미리보기를 돌려준다
+  // 고정 샘플 미리보기 반환
   @override
   Future<ChatPreview> previewMessenger({
     required String content,
@@ -69,7 +76,7 @@ class ChatroomRepositoryMock implements ChatroomRepository {
 
   int _tick = 0;
 
-  // 서버 없이 호출할 때마다 진행률이 오르는 것처럼 흉내 낸다
+  // 호출할 때마다 진행률이 오르는 동작 흉내
   @override
   Future<GraphBuildStatus> getGraphBuildStatus(String jobId) async {
     _tick++;

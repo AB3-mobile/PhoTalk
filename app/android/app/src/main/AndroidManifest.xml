@@ -1,6 +1,9 @@
+<!-- 안드로이드 앱의 권한과 기본 설정을 정의하는 파일이다. -->
+<!-- This file defines the permissions and basic settings of the Android app. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- 서버(Flask)와 통신하기 위한 인터넷 권한 -->
+    <!-- Flask 서버 통신용 인터넷 권한 -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- usesCleartextTraffic: HTTP 서버 접속 허용 -->
     <application
         android:usesCleartextTraffic="true"
         android:label="photalk"

@@ -1,3 +1,6 @@
+// 대화방 참여자의 형태를 정의하는 파일이다.
+// This file defines the participant model.
+
 // 대화방 참여자 한 명
 class Person {
   final String participantId;
@@ -16,6 +19,7 @@ class Person {
     this.avatarUrl,
   });
 
+  // JSON에서 참여자 생성
   factory Person.fromJson(Map<String, dynamic> json) => Person(
         participantId: json['participant_id'] as String,
         name: json['name'] as String,

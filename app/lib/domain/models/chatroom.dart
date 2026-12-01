@@ -1,3 +1,6 @@
+// 대화방 요약 정보의 형태를 정의하는 파일이다.
+// This file defines the summary model of a chatroom.
+
 // 대화방 한 개의 요약 정보
 class Chatroom {
   final String id;
@@ -16,6 +19,7 @@ class Chatroom {
     required this.indexed,
   });
 
+  // JSON에서 대화방 생성
   factory Chatroom.fromJson(Map<String, dynamic> json) => Chatroom(
         id: json['chatroom_id'] as String,
         name: json['chatroom_name'] as String,
