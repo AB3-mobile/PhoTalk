@@ -1,3 +1,6 @@
+// 모은 데이터를 확인하고 그래프 만들기로 넘어가는 화면을 담당하는 파일이다.
+// This file handles the screen that reviews collected data before building the graph.
+
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
@@ -10,13 +13,13 @@ import 'photo_select_screen.dart';
 import 'widgets/next_button.dart';
 import 'widgets/sub_screen_scaffold.dart';
 
-// 수집 확인 화면: 모은 데이터의 양을 한눈에 보고 그래프 만들기로 넘어간다
+// 수집 확인 화면
 class ConfirmScreen extends StatelessWidget {
   const ConfirmScreen({super.key, required this.controller});
 
   final CollectController controller;
 
-  // 대화방 '수정': 대화방 추가 화면을 현재 값으로 열어 파일·표시 이름을 고치거나 삭제하게 한다 (이미 서버에 올린 것은 막는다)
+  // 대화방 수정, 이미 업로드한 것은 차단
   Future<void> _editChat(BuildContext context, int index) async {
     if (index < controller.uploadedCount) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -32,11 +35,12 @@ class ConfirmScreen extends StatelessWidget {
       controller.replacePending(index, result);
     } else if (result == kDeleteChat) {
       controller.removePending(index);
-      // 대화방이 하나도 없으면 확인할 게 없으니 데이터 수집 화면으로 돌아간다
+      // 대화방이 없으면 수집 화면으로 복귀
       if (controller.pendingChats.isEmpty && context.mounted) Navigator.pop(context);
     }
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -86,7 +90,7 @@ class ConfirmScreen extends StatelessWidget {
     );
   }
 
-  // 기간 카드 (처음~마지막 날짜와 총 일수 배지)
+  // 기간 카드
   Widget _buildPeriod(DateTimeRange? period) {
     return Container(
       width: double.infinity,
@@ -121,7 +125,7 @@ class ConfirmScreen extends StatelessWidget {
     );
   }
 
-  // 대화방마다 한 줄, 사진 한 줄을 '수정' 버튼과 함께 보여 주는 목록 카드
+  // 대화방과 사진 목록 카드
   Widget _buildList(BuildContext context) {
     final c = controller;
     return Container(
@@ -155,7 +159,7 @@ class ConfirmScreen extends StatelessWidget {
   }
 }
 
-// 큰 숫자 한 개를 보여 주는 통계 카드 (이름표, 숫자, 단위)
+// 숫자 통계 카드
 class _StatCard extends StatelessWidget {
   const _StatCard({required this.label, required this.value, required this.unit});
 
@@ -163,6 +167,7 @@ class _StatCard extends StatelessWidget {
   final String value;
   final String unit;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -183,7 +188,7 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-// 목록 카드의 한 줄 (아이콘, 제목, 설명, 수정 버튼)
+// 목록 카드의 한 줄
 class _ListRow extends StatelessWidget {
   const _ListRow({
     required this.icon,
@@ -197,9 +202,10 @@ class _ListRow extends StatelessWidget {
   final String title;
   final String sub;
   final VoidCallback onEdit;
-  // 오른쪽 버튼 글자 (사진이 없으면 '추가')
+  // 오른쪽 버튼 글자
   final String editLabel;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Padding(

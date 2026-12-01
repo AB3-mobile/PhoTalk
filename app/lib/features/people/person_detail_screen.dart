@@ -1,3 +1,6 @@
+// 멤버 한 명의 송수신, 관계, 설명, 키워드 탭을 담당하는 파일이다.
+// This file handles the traffic, relation, description and keyword tabs of a member.
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -27,7 +30,7 @@ import 'widgets/relation_graph.dart';
 
 const _tabLabels = ['송수신', '관계', '상세 설명', '키워드'];
 
-// 사람 한 명의 상세: 송수신 / 관계 / 상세 설명 / 키워드 탭
+// 멤버 상세 화면
 class PersonDetailScreen extends StatefulWidget {
   const PersonDetailScreen({
     super.key,
@@ -44,15 +47,14 @@ class PersonDetailScreen extends StatefulWidget {
   final String roomId;
   final String roomName;
   final Person person;
-  // 같은 대화방의 모든 멤버 (관계·대화에 나온 사람의 사진을 찾는 데 쓴다)
+  // 사진 조회에 쓰는 같은 방의 전체 멤버
   final List<Person> people;
-  // 고를 수 있는 전체 날짜 범위
   final DateTime first;
   final DateTime last;
-  // 메인 화면에서 넘어온 분석 기간
   final DateTime start;
   final DateTime end;
 
+  // 상태 객체 생성
   @override
   State<PersonDetailScreen> createState() => _PersonDetailScreenState();
 }
@@ -73,7 +75,6 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
   List<Relationship>? _relations;
   bool _relationsFailed = false;
 
-  // 송수신 탭: 보고 있는 연도, 고른 달("2022-05"), 그 달의 날짜별 건수
   int? _year;
   String? _selMonth;
   List<DailyCount>? _daily;
@@ -83,6 +84,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
   int _periodToken = 0;
   int _dailyToken = 0;
 
+  // 초기값 설정
   @override
   void initState() {
     super.initState();
@@ -95,8 +97,10 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     _loadPeriod();
   }
 
+  // 참여자 ID
   String get _pid => widget.person.participantId;
 
+  // 월별 메시지 수 조회
   Future<void> _loadMonthly() async {
     try {
       final list = await _stats.getMonthlyMessageCounts(widget.roomId, _pid);
@@ -108,13 +112,14 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     }
   }
 
-  // 분석 기간에 따라 달라지는 키워드와 관계를 불러온다
+  // 기간별 키워드와 관계 조회
   void _loadPeriod() {
     final token = ++_periodToken;
     _loadKeywords(token);
     _loadRelations(token);
   }
 
+  // 키워드 조회
   Future<void> _loadKeywords(int token) async {
     try {
       final list = await _stats.getKeywordsByPerson(widget.roomId, _pid, start: _start, end: _end);
@@ -126,6 +131,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     }
   }
 
+  // 관계 조회
   Future<void> _loadRelations(int token) async {
     try {
       final list = await _relationRepo.getRelationships(widget.roomId, start: _start, end: _end);
@@ -137,6 +143,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     }
   }
 
+  // 기간 변경 반영
   void _onPeriod(DateTime s, DateTime e) {
     _dailyToken++;
     setState(() {
@@ -154,7 +161,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     _loadPeriod();
   }
 
-  // 지금 차트에 보여 주는 연도 (기간 밖이면 가까운 연도로 맞춘다)
+  // 표시 연도, 기간 밖이면 가까운 연도
   int get _currentYear {
     final y = _year ?? _end.year;
     if (y < _start.year) return _start.year;
@@ -162,6 +169,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     return y;
   }
 
+  // 연도 이동
   void _moveYear(int delta) {
     _dailyToken++;
     setState(() {
@@ -172,7 +180,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     });
   }
 
-  // 분석 기간 안의 달별 건수 ("2022-05" → 건수)
+  // 기간 안 달별 건수
   Map<String, int> get _countByMonth {
     final s = monthKey(_start.year, _start.month);
     final e = monthKey(_end.year, _end.month);
@@ -182,12 +190,13 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     };
   }
 
+  // 기간 안 전체 건수
   int get _periodTotal {
     if (_monthly == null) return widget.person.messageCount;
     return _countByMonth.values.fold<int>(0, (a, b) => a + b);
   }
 
-  // 막대를 누르면 그 달의 날짜별 건수를 불러온다 (같은 막대를 다시 누르면 닫는다)
+  // 달 선택 시 날짜별 건수 조회, 다시 누르면 닫기
   Future<void> _selectMonth(int month) async {
     final key = monthKey(_currentYear, month);
     if (_selMonth == key) {
@@ -222,6 +231,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     }
   }
 
+  // 이름에 해당하는 아바타 주소
   String? _avatarOf(String name) {
     for (final p in widget.people) {
       if (p.name == name) return p.avatarUrl;
@@ -229,6 +239,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     return null;
   }
 
+  // 하루 대화 시트 표시
   void _openDay(String date) {
     showDayChatSheet(
       context,
@@ -240,6 +251,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     );
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -258,7 +270,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     );
   }
 
-  // 뒤로가기 · 제목 · 검색 버튼
+  // 뒤로가기, 제목, 검색 버튼
   Widget _header() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 20, 0),
@@ -281,7 +293,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     );
   }
 
-  // 사진 · 이름 · "대화방 이름 · 건수" 알약
+  // 사진, 이름, 대화방 정보
   Widget _personRow() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
@@ -311,7 +323,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     );
   }
 
-  // 송수신 / 관계 / 상세 설명 / 키워드 탭 줄
+  // 탭 줄
   Widget _tabs() {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -351,6 +363,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     );
   }
 
+  // 선택한 탭 본문
   Widget _tabBody() {
     final Widget content;
     switch (_tab) {
@@ -383,6 +396,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     );
   }
 
+  // 상태 문구와 재시도 버튼
   Widget _stateText(String text, {VoidCallback? retry}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 28),
@@ -398,8 +412,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     );
   }
 
-  // ───────── 송수신 탭 ─────────
-
+  // 송수신 탭
   Widget _trafficTab() {
     return Column(
       children: [
@@ -410,6 +423,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     );
   }
 
+  // 월별 차트 카드
   Widget _statsCard() {
     final year = _currentYear;
     final hasPrev = year > _start.year;
@@ -484,7 +498,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     );
   }
 
-  // 고른 달이 없으면 점선 안내 칸, 있으면 그 달의 날짜별 건수 목록
+  // 선택한 달의 날짜별 건수
   Widget _dailyArea() {
     final key = _selMonth;
     if (key == null) return const DashedHint(text: '막대를 누르면 날짜별 건수가 여기에 나타나요');
@@ -530,6 +544,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     );
   }
 
+  // 날짜 한 줄
   Widget _dayRow(DailyCount d, {required bool showDivider}) {
     final p = d.date.split('-');
     final label = p.length == 3 ? '${int.tryParse(p[1]) ?? p[1]}월 ${int.tryParse(p[2]) ?? p[2]}일' : d.date;
@@ -558,8 +573,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     );
   }
 
-  // ───────── 관계 탭 ─────────
-
+  // 관계 탭
   Widget _relationTab() {
     if (_relationsFailed) {
       return _stateText('관계를 불러오지 못했어요', retry: () {
@@ -570,7 +584,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     if (_relations == null) return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: CircularProgressIndicator()));
     final name = widget.person.name;
     final mine = _relations!.where((r) => r.source == name || r.target == name).toList()
-      // 구체적인 관계(절친 등)를 위로, 기본값("채팅방 참여자")은 아래로 보낸다
+      // 구체적인 관계를 위로 정렬
       ..sort((a, b) {
         final da = a.relationLabel == '채팅방 참여자' ? 1 : 0;
         final db = b.relationLabel == '채팅방 참여자' ? 1 : 0;
@@ -608,6 +622,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     );
   }
 
+  // 이름으로 멤버 찾기
   Person? _personByName(String name) {
     for (final p in widget.people) {
       if (p.name == name) return p;
@@ -615,7 +630,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     return null;
   }
 
-  // 그래프 카드의 "상세 보기": 그 사람의 상세 화면을 같은 기간으로 연다
+  // 선택한 사람의 상세 화면 열기
   void _openOther(String name) {
     final other = _personByName(name);
     if (other == null) return;
@@ -633,8 +648,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     ));
   }
 
-  // ───────── 상세 설명 탭 ─────────
-
+  // 상세 설명 탭
   Widget _aboutTab() {
     final bio = widget.person.shortBio ?? '';
     final desc = widget.person.description ?? '';
@@ -650,7 +664,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     );
   }
 
-  // "AI 한 줄 요약" 카드 (오른쪽 아래에 근거 대화 보기)
+  // AI 한 줄 요약 카드
   Widget _summaryCard(String bio) {
     return _card(
       padding: const EdgeInsets.all(20),
@@ -693,7 +707,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
 
   bool _evidenceLoading = false;
 
-  // 이 사람에 대해 검색해 첫 근거 대화를 연다 (없으면 안내만 한다)
+  // 검색 후 첫 근거 대화 열기
   Future<void> _openEvidence() async {
     if (_evidenceLoading) return;
     setState(() => _evidenceLoading = true);
@@ -721,7 +735,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     }
   }
 
-  // 상세 설명 글을 "참여 패턴: ..." 같은 줄 단위로 쪼갠다 (이름표가 없는 줄은 앞 항목에 이어 붙인다)
+  // 설명을 항목별로 분리, 이름표 없는 줄은 앞 항목에 연결
   List<(String, String)> _splitDescription(String text) {
     final out = <(String, String)>[];
     final re = RegExp(r'^\s*([^:：\n]{1,12}?)\s*[:：]\s*(.*)$');
@@ -740,7 +754,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     return out;
   }
 
-  // 상세 설명을 항목(참여 패턴, 자주 하는 이야기, 말투 등)마다 카드 하나씩으로 보여 준다
+  // 항목마다 카드 생성
   List<Widget> _descriptionSections(String desc) {
     if (desc.isEmpty) return const [];
     final sections = _splitDescription(desc);
@@ -752,7 +766,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     ];
   }
 
-  // 알약 모양 이름표 + 본문
+  // 이름표와 본문
   Widget _aboutSection(String title, String body) {
     return _card(
       padding: const EdgeInsets.all(20),
@@ -771,8 +785,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     );
   }
 
-  // ───────── 키워드 탭 ─────────
-
+  // 키워드 탭
   Widget _keywordTab() {
     if (_keywordsFailed) {
       return _stateText('키워드를 불러오지 못했어요', retry: () {

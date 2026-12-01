@@ -1,4 +1,7 @@
-// 업로드 전에 서버가 대화 파일을 읽어 돌려준 미리보기 (참여자·기간·메시지 수)
+// 업로드 전 대화 파일 미리보기의 형태를 정의하는 파일이다.
+// This file defines the preview model of a chat file before upload.
+
+// 참여자, 기간, 메시지 수를 담은 업로드 전 미리보기
 class ChatPreview {
   const ChatPreview({
     required this.fileName,
@@ -14,7 +17,7 @@ class ChatPreview {
   final String fileName;
   final int sizeBytes;
   final String content;
-  // 서버가 추측한 대화방 이름 (앱에 표시할 이름의 기본값)
+  // 서버가 추측한 대화방 이름, 앱 표시 이름의 기본값
   final String suggestedName;
   // 참여자 이름별 메시지 수
   final Map<String, int> participantCounts;
@@ -22,7 +25,7 @@ class ChatPreview {
   final DateTime? end;
   final int messageCount;
 
-  // 서버 /message-preview 응답과 파일 정보로 미리보기를 만든다
+  // 서버 응답과 파일 정보로 미리보기 생성
   factory ChatPreview.fromJson(
     Map<String, dynamic> json, {
     required String fileName,
@@ -44,7 +47,7 @@ class ChatPreview {
     );
   }
 
-  // 메시지를 한 개 이상 읽었으면 성공
+  // 메시지를 한 개 이상 읽으면 성공 판정
   bool get ok => messageCount > 0 && start != null && end != null;
 
   // 메시지를 많이 보낸 순서의 참여자 이름 목록
@@ -54,9 +57,9 @@ class ChatPreview {
     return names;
   }
 
-  // 기간의 총 일수 (첫 날과 마지막 날 포함)
+  // 첫 날과 마지막 날을 포함한 총 일수
   int get days => (start == null || end == null) ? 0 : end!.difference(start!).inDays + 1;
 
-  // "2026-03-01" 글자를 날짜로 바꾼다 (없으면 null)
+  // 문자열을 날짜로 변환, 값이 없으면 null
   static DateTime? _date(dynamic v) => v == null ? null : DateTime.tryParse(v as String);
 }

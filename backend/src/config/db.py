@@ -1,10 +1,13 @@
+# MySQL DB 연결을 담당하는 파일이다.
+# This file handles the MySQL database connection.
+
 import mysql.connector
 import os
 from dotenv import load_dotenv
 
 load_dotenv("src/parquet/.env")
 
-# .env 설정으로 분석용 MySQL DB에 연결해 커넥션 객체를 반환한다
+# 분석용 DB 연결 객체 반환
 def get_db_connection():
     conn = mysql.connector.connect(
         host=os.getenv("DB_HOST"),

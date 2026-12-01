@@ -1,13 +1,16 @@
+// 시작 화면의 로고 일러스트를 그리는 파일이다.
+// This file draws the logo illustration of the start screen.
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../../../core/app_colors.dart';
 
-// 노드가 어떤 모양(말풍선·사진·인물)인지 구분하는 종류
+// 노드 모양 종류
 enum _NodeKind { dotsBubble, textBubble, photoBlue, photoLavender, person }
 
-// 허브 둘레에 놓이는 노드 하나의 종류와 위치(허브 기준 비율)
+// 노드의 종류와 위치
 class _NodeSpec {
   const _NodeSpec(this.kind, this.dx, this.dy);
 
@@ -16,7 +19,7 @@ class _NodeSpec {
   final double dy;
 }
 
-// 허브 둘레 8개 노드 (위쪽부터 시계 방향이며 이웃끼리 점선으로 이어진다)
+// 허브 둘레의 8개 노드
 const List<_NodeSpec> _nodes = [
   _NodeSpec(_NodeKind.dotsBubble, 0.02, -0.78),
   _NodeSpec(_NodeKind.photoLavender, 0.76, -0.57),
@@ -28,21 +31,20 @@ const List<_NodeSpec> _nodes = [
   _NodeSpec(_NodeKind.photoBlue, -0.71, -0.50),
 ];
 
-// 가운데 허브와 둘레 노드, 연결선으로 이루어진 PhoTalk 로고 일러스트
+// 로고 일러스트
 class NetworkIllustration extends StatelessWidget {
   const NetworkIllustration({super.key, required this.side});
 
-  // 일러스트가 차지하는 정사각형의 한 변 길이
   final double side;
 
-  // 노드 종류에 맞는 크기를 돌려준다 (말풍선은 가로로 길고 나머지는 정사각형)
+  // 종류별 노드 크기
   Size _sizeOf(_NodeKind kind) {
     final isBubble =
         kind == _NodeKind.dotsBubble || kind == _NodeKind.textBubble;
     return isBubble ? Size(side * 0.20, side * 0.14) : Size(side * 0.17, side * 0.17);
   }
 
-  // 중심 좌표 기준으로 자식을 놓는다
+  // 중심 좌표 기준 배치
   Widget _placeAt(Offset center, Size size, Widget child) {
     return Positioned(
       left: center.dx - size.width / 2,
@@ -53,7 +55,7 @@ class NetworkIllustration extends StatelessWidget {
     );
   }
 
-  // 종류에 맞는 노드 모양 위젯을 만든다
+  // 종류별 노드 생성
   Widget _buildNode(_NodeKind kind) {
     switch (kind) {
       case _NodeKind.dotsBubble:
@@ -67,6 +69,7 @@ class NetworkIllustration extends StatelessWidget {
     }
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final half = side / 2;
@@ -95,13 +98,14 @@ class NetworkIllustration extends StatelessWidget {
   }
 }
 
-// 허브에서 각 노드로 가는 실선과 이웃 노드끼리 잇는 점선을 그리는 페인터
+// 연결선 페인터
 class _LinesPainter extends CustomPainter {
   const _LinesPainter(this.hub, this.centers);
 
   final Offset hub;
   final List<Offset> centers;
 
+  // 캔버스에 그리기
   @override
   void paint(Canvas canvas, Size size) {
     final solid = Paint()
@@ -122,7 +126,7 @@ class _LinesPainter extends CustomPainter {
     }
   }
 
-  // 두 점 사이를 짧은 선분으로 끊어서 점선으로 그린다
+  // 점선 그리기
   void _drawDashed(Canvas canvas, Offset a, Offset b, Paint paint) {
     const dash = 5.0;
     const gap = 4.0;
@@ -136,17 +140,19 @@ class _LinesPainter extends CustomPainter {
     }
   }
 
+  // 다시 그릴지 판단
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-// 흰색 말풍선(점 세 개 또는 글줄 두 개가 들어간 모양)을 그리는 페인터
+// 말풍선 페인터
 class _BubblePainter extends CustomPainter {
   const _BubblePainter({required this.withDots, required this.tailOnLeft});
 
   final bool withDots;
   final bool tailOnLeft;
 
+  // 캔버스에 그리기
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
@@ -190,16 +196,18 @@ class _BubblePainter extends CustomPainter {
     }
   }
 
+  // 다시 그릴지 판단
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-// 흰 테두리 안에 풍경(사진 노드) 또는 사람(인물 노드)이 들어간 둥근 타일을 그리는 페인터
+// 사진과 인물 타일 페인터
 class _TilePainter extends CustomPainter {
   const _TilePainter(this.kind);
 
   final _NodeKind kind;
 
+  // 캔버스에 그리기
   @override
   void paint(Canvas canvas, Size size) {
     final outer = RRect.fromRectAndRadius(
@@ -241,7 +249,7 @@ class _TilePainter extends CustomPainter {
     canvas.restore();
   }
 
-  // 해와 두 개의 산으로 된 풍경 아이콘을 그린다
+  // 풍경 아이콘
   void _paintLandscape(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
@@ -267,7 +275,7 @@ class _TilePainter extends CustomPainter {
     );
   }
 
-  // 머리와 어깨로 된 사람 아이콘을 그린다
+  // 사람 아이콘
   void _paintPerson(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
@@ -284,14 +292,16 @@ class _TilePainter extends CustomPainter {
     );
   }
 
+  // 다시 그릴지 판단
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-// 가운데 허브(흰 둥근 사각형 안의 파란 말풍선과 작은 사진 말풍선)를 그리는 페인터
+// 가운데 허브 페인터
 class _HubPainter extends CustomPainter {
   const _HubPainter();
 
+  // 캔버스에 그리기
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
@@ -340,6 +350,7 @@ class _HubPainter extends CustomPainter {
     );
   }
 
+  // 다시 그릴지 판단
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

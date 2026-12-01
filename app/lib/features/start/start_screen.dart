@@ -1,3 +1,6 @@
+// 앱 시작 화면을 담당하는 파일이다.
+// This file handles the start screen.
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -8,17 +11,18 @@ import '../collect/collect_screen.dart';
 import 'widgets/network_illustration.dart';
 import 'widgets/start_background.dart';
 
-// 앱을 처음 열면 보이는 시작 화면 (로고 일러스트, 앱 이름, '시작하기' 버튼)
+// 시작 화면
 class StartScreen extends StatelessWidget {
   const StartScreen({super.key});
 
-  // '시작하기'를 누르면 다음 화면으로 넘어간다 (다음 화면이 정해지기 전까지는 참여자 목록으로 임시 연결)
+  // 수집 화면으로 이동
   void _onStart(BuildContext context) {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => const CollectScreen()),
     );
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -26,7 +30,7 @@ class StartScreen extends StatelessWidget {
         child: SafeArea(
           child: LayoutBuilder(
             builder: (context, box) {
-              // 화면이 작아도 넘치지 않도록 너비와 높이에 맞춰 일러스트 크기를 정한다
+              // 화면 크기에 맞춘 일러스트 크기
               final side = math.min(
                 math.min(box.maxWidth * 0.86, 320.0),
                 box.maxHeight * 0.45,
@@ -57,12 +61,13 @@ class StartScreen extends StatelessWidget {
   }
 }
 
-// 흰색 알약 모양의 '시작하기' 버튼 (오른쪽에 파란 화살표 원이 붙어 있다)
+// 시작하기 버튼
 class _StartButton extends StatelessWidget {
   const _StartButton({required this.onPressed});
 
   final VoidCallback onPressed;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Material(

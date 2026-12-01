@@ -1,6 +1,5 @@
-# 대화 블록을 월별/연별로 묶어 LLM으로 요약을 생성하고 JSON과 message_summarize 테이블에 저장한다.
-
-# Groups conversation blocks by month/year, generates summaries via LLM, and saves them to JSON and the message_summarize table.
+# 대화의 월별, 연별 요약을 만드는 파일이다.
+# This file generates monthly and yearly conversation summaries.
 
 import os
 import json
@@ -14,11 +13,11 @@ from util.database.chatroom_db_writer import save_message_summarize_to_db
 load_dotenv("src/parquet/.env")
 
 
-# 프롬프트가 모델의 컨텍스트 길이(대략 32K 토큰)를 넘기지 않도록 입력 텍스트에 거는 안전장치.
+# 모델 입력 길이 초과 방지
 _MAX_SUMMARY_INPUT_CHARS = 24000
 
 
-# 대화 목록을 LLM에 넘겨 해당 기간 요약과 관련 참여자 목록을 JSON으로 받아온다
+# LLM으로 기간 요약과 참여자 추출
 def _summarize_with_llm(text, period_label, contacts):
     if len(text) > _MAX_SUMMARY_INPUT_CHARS:
         print(f"[message_summary] 입력이 너무 길어서 잘라냄 ({period_label}): {len(text)}자 → {_MAX_SUMMARY_INPUT_CHARS}자")
@@ -65,7 +64,7 @@ def _summarize_with_llm(text, period_label, contacts):
     return {"summary": "", "contacts": []}
 
 
-# 대화 블록을 월별/연별로 묶어 LLM 요약을 만들고 JSON 저장 및 message_summarize 테이블 저장
+# 월별, 연별 요약 생성과 저장
 def generate_message_summaries(paths):
     blocks = _parse_message_blocks_from_parquet(paths)
     if not blocks:
@@ -112,30 +111,31 @@ def generate_message_summaries(paths):
         monthly_groups.setdefault(e["month"], []).append(e)
         yearly_groups.setdefault(e["year"], []).append(e)
 
-    # 그룹의 대화들을 날짜별로 합쳐 LLM 입력 텍스트로 만든다
+    # 날짜별 대화를 하나로 합침
     def _build_text(group):
         return "\n\n".join(f"날짜: {e['date'].strftime('%Y-%m-%d')}\n{e['text']}" for e in group)
 
-    # 그룹 내 모든 대화의 참여자 이름을 정렬된 리스트로 모은다
+    # 참여자 이름 수집
     def _collect_contacts(group):
         names = set()
         for e in group:
             names |= e["contacts"]
         return sorted(names)
 
-    # 기간 그룹 하나를 원본 대화 그대로 LLM 요약해 (kind, period, 요약결과)를 반환한다
+    # 기간 하나 요약
     def _summarize_group(kind, period, group):
         print(f"[message_summary] {kind} 요약 중: {period} ({len(group)}개 블록)")
         return kind, period, _summarize_with_llm(_build_text(group), period, _collect_contacts(group))
 
-    # 1단계: 월별 요약을 먼저 만든다. 연도별 요약이 이 결과를 재료로 쓰기 때문에 반드시 먼저 끝나야 한다.
+    # 연도 요약에 필요해 월별 요약 먼저 생성
     monthly_summaries = {}
     with ThreadPoolExecutor(max_workers=min(len(monthly_groups), 15)) as executor:
         futures = [executor.submit(_summarize_group, "monthly", month, group) for month, group in monthly_groups.items()]
         for future in as_completed(futures):
             _, period, summary = future.result()
             monthly_summaries[period] = summary
-            
+
+    # 월별 요약을 모아 연도 입력 생성
     def _build_yearly_text(year):
         months_in_year = sorted(m for m in monthly_summaries if m.startswith(f"{year}-"))
         parts = [
@@ -145,24 +145,25 @@ def generate_message_summaries(paths):
         ]
         return "\n".join(parts)
 
+    # 연도 참여자 수집
     def _collect_yearly_contacts(year):
         names = set()
         for m, summary in monthly_summaries.items():
             if m.startswith(f"{year}-"):
                 names |= set(summary.get("contacts") or [])
-        # 월별 요약에 참여자가 하나도 안 잡혔으면(전부 실패 등) 원본 그룹에서 대신 모은다.
+        # 월별 참여자가 없으면 원본에서 수집
         return sorted(names) if names else _collect_contacts(yearly_groups.get(year, []))
 
-    # 연도 하나를 (월별 요약 기반으로) LLM 요약해 (period, 요약결과)를 반환한다
+    # 월별 요약 기반 연도 요약
     def _summarize_year(year):
         text = _build_yearly_text(year)
         if not text:
-            # 월별 요약이 전부 비어있으면(전부 실패 등) 마지막 수단으로 원본 대화를 그대로 쓴다.
+            # 월별 요약이 없으면 원본 대화 사용
             text = _build_text(yearly_groups[year])
         print(f"[message_summary] yearly 요약 중: {year} (월별 요약 {len(text.splitlines())}개월 기반)")
         return year, _summarize_with_llm(text, year, _collect_yearly_contacts(year))
 
-    # 2단계: 월별 요약이 다 끝난 뒤, 그걸 재료로 연도별 요약을 만든다.
+    # 월별 완료 후 연도별 요약 생성
     yearly_summaries = {}
     with ThreadPoolExecutor(max_workers=min(len(yearly_groups), 15)) as executor:
         futures = [executor.submit(_summarize_year, year) for year in yearly_groups]

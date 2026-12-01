@@ -1,11 +1,10 @@
-# output 폴더에 단계별 parquet 파일이 얼마나 생겼는지 보고 GraphRAG 인덱싱 진행률과 완료 단계 메시지를 계산한다.
-
-# Computes GraphRAG indexing progress and stage-completion messages by checking which per-stage parquet files have appeared in the output folder.
+# GraphRAG 인덱싱 진행률을 계산하는 파일이다.
+# This file calculates the GraphRAG indexing progress.
 
 import re
 import os
 
-# output 폴더에 단계별 parquet이 얼마나 생겼는지 보고 인덱싱 진행률/메시지 목록을 계산한다
+# 단계별 결과 파일로 진행률과 메시지 계산
 def get_stage_progress(output_dir, start_time, reported_progress=0):
     stage_map = [
         ("text_units.parquet",        15, "텍스트 유닛 생성 완료"),
@@ -36,4 +35,4 @@ def get_stage_progress(output_dir, start_time, reported_progress=0):
         except OSError:
             pass
 
-    return results  # stage_map 순서 그대로 (낮은 % → 높은 %)
+    return results  # 낮은 진행률부터 정렬된 순서

@@ -1,3 +1,6 @@
+// 대화 파일을 읽어 미리보고 대화방을 추가하는 화면을 담당하는 파일이다.
+// This file handles the screen that previews a chat file and adds a chatroom.
+
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
@@ -14,34 +17,32 @@ import 'widgets/next_button.dart';
 import 'widgets/person_avatar.dart';
 import 'widgets/sub_screen_scaffold.dart';
 
-// 대화방 추가 화면: 대화 파일을 읽어 미리 보여 주고, 표시 이름을 정해 추가한다
+// 대화방 추가 화면
 class AddChatScreen extends StatefulWidget {
   const AddChatScreen({super.key, this.initial, this.existing});
 
-  // 이미 추가한 대화방을 고치러 들어온 경우 그 값 (있으면 선택창 없이 현재 내용을 보여 준다)
+  // 수정으로 들어온 기존 대화방
   final PickedChat? existing;
 
-  // 끌어다 놓아서 들어온 파일 (있으면 선택창 없이 바로 읽는다)
+  // 끌어다 놓은 파일
   final DroppedFile? initial;
 
+  // 상태 객체 생성
   @override
   State<AddChatScreen> createState() => _AddChatScreenState();
 }
 
 class _AddChatScreenState extends State<AddChatScreen> {
-  // 지금 읽은 파일의 미리보기 (아직 고르기 전이면 null)
   ChatPreview? _preview;
-  // 서버 연결·읽기 오류 문구 (없으면 null)
   String? _error;
-  // 파일을 읽는 중인지
   bool _reading = false;
-  // 앱에 표시할 이름 입력칸
   final TextEditingController _name = TextEditingController();
 
+  // 초기값 설정
   @override
   void initState() {
     super.initState();
-    // 끌어다 놓은 파일이 있으면 바로 읽고, 없으면 파일 선택창을 띄운다
+    // 끌어온 파일은 바로 읽고, 없으면 파일 선택창 표시
     final init = widget.initial;
     final old = widget.existing;
     if (old != null) {
@@ -54,13 +55,14 @@ class _AddChatScreenState extends State<AddChatScreen> {
     }
   }
 
+  // 자원 해제
   @override
   void dispose() {
     _name.dispose();
     super.dispose();
   }
 
-  // 파일 선택창을 열어 .txt를 읽고 미리보기를 만든다 (처음 취소하면 화면을 닫는다)
+  // txt 파일 선택 후 미리보기 생성, 처음 취소하면 화면 종료
   Future<void> _pick({bool firstTime = false}) async {
     final file = await FilePicker.pickFile(
       type: FileType.custom,
@@ -73,7 +75,7 @@ class _AddChatScreenState extends State<AddChatScreen> {
     await _load(file.name, await file.readAsBytes());
   }
 
-  // 파일 내용을 서버에 보내 미리보기를 받고 화면에 반영한다 (서버 연결이 안 되면 오류 문구를 보인다)
+  // 서버에서 미리보기 조회, 연결 실패 시 오류 표시
   Future<void> _load(String name, List<int> bytes) async {
     setState(() {
       _reading = true;
@@ -97,7 +99,7 @@ class _AddChatScreenState extends State<AddChatScreen> {
     }
   }
 
-  // 화면 위로 파일을 끌어다 놓으면 그 .txt로 바꿔 읽는다
+  // 끌어다 놓은 txt 파일로 교체
   Future<void> _onDrop(List<dynamic> files) async {
     if (files.isEmpty) return;
     final f = files.first;
@@ -105,10 +107,10 @@ class _AddChatScreenState extends State<AddChatScreen> {
     await _load(f.name as String, await f.readAsBytes());
   }
 
-  // 이름이 비어 있지 않을 때만 추가할 수 있다
+  // 미리보기와 이름이 있을 때만 추가 가능
   bool get _canAdd => (_preview?.ok ?? false) && _name.text.trim().isNotEmpty;
 
-  // 삭제 여부를 한 번 더 물어보고, 확인하면 '삭제' 신호를 들고 이전 화면으로 돌아간다
+  // 삭제 확인 후 삭제 신호 반환
   Future<void> _delete() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -124,11 +126,12 @@ class _AddChatScreenState extends State<AddChatScreen> {
     if (ok == true && mounted) Navigator.pop(context, kDeleteChat);
   }
 
-  // 확정한 값을 들고 이전 화면으로 돌아간다
+  // 확정한 값 반환
   void _confirm() {
     Navigator.pop(context, PickedChat(preview: _preview!, displayName: _name.text.trim()));
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final p = _preview;
@@ -177,7 +180,7 @@ class _AddChatScreenState extends State<AddChatScreen> {
     );
   }
 
-  // 읽기에 실패했을 때 보여 주는 안내 카드
+  // 읽기 실패 안내 카드
   Widget _buildError() {
     return Container(
       width: double.infinity,
@@ -190,7 +193,7 @@ class _AddChatScreenState extends State<AddChatScreen> {
     );
   }
 
-  // 표시 이름 입력, 참여자, 기간, 메시지 수를 보여 주는 미리보기 카드와 안내 문구
+  // 이름 입력과 참여자, 기간, 메시지 수 미리보기
   Widget _buildPreview(ChatPreview p) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -230,7 +233,7 @@ class _AddChatScreenState extends State<AddChatScreen> {
                 ],
               ),
               const SizedBox(height: 10),
-              // 6명을 넘으면 가로로 스크롤한다
+              // 6명 초과 시 가로 스크롤
               SizedBox(
                 height: 74,
                 child: ListView.separated(
@@ -288,13 +291,14 @@ class _AddChatScreenState extends State<AddChatScreen> {
   }
 }
 
-// 위쪽 파일 카드 (파일 이름, 크기와 읽기 상태, '변경' 버튼)
+// 파일 이름, 크기, 읽기 상태 카드
 class _FileCard extends StatelessWidget {
   const _FileCard({required this.preview, required this.onChange});
 
   final ChatPreview preview;
   final VoidCallback onChange;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -340,13 +344,14 @@ class _FileCard extends StatelessWidget {
   }
 }
 
-// '기간 ... 값'처럼 왼쪽 이름표와 오른쪽 값을 한 줄로 보여 주는 행
+// 이름표와 값을 한 줄로 표시하는 행
 class _InfoRow extends StatelessWidget {
   const _InfoRow({required this.label, required this.value});
 
   final String label;
   final String value;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Row(

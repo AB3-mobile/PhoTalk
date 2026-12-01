@@ -1,16 +1,20 @@
+// 정렬 선택 위젯을 정의하는 파일이다.
+// This file defines the sort selection widgets.
+
 import 'package:flutter/material.dart';
 
 import '../../../core/app_colors.dart';
 import '../../../core/app_text.dart';
 import 'people_style.dart';
 
-// "이름순 ⌄" 같은 정렬 선택 알약 (누르면 정렬 목록을 연다)
+// 정렬 선택 알약
 class SortPill extends StatelessWidget {
   const SortPill({super.key, required this.label, required this.onTap});
 
   final String label;
   final VoidCallback onTap;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Material(
@@ -38,7 +42,7 @@ class SortPill extends StatelessWidget {
   }
 }
 
-// 정렬 기준 목록 패널 (고른 항목은 파란 알약으로 강조한다)
+// 정렬 기준 목록
 class SortPanel<T> extends StatelessWidget {
   const SortPanel({super.key, required this.items, required this.selected, required this.onSelected, this.width = 210});
 
@@ -47,6 +51,7 @@ class SortPanel<T> extends StatelessWidget {
   final ValueChanged<T> onSelected;
   final double width;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Material(

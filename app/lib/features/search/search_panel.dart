@@ -1,3 +1,6 @@
+// 아래에서 올라오는 검색 패널을 담당하는 파일이다.
+// This file handles the floating search panel.
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -10,7 +13,7 @@ import 'search_page.dart';
 import 'search_session.dart';
 import 'widgets/search_parts.dart';
 
-// 모든 화면 오른쪽 위 검색 아이콘을 누르면 아래에서 올라오는 '대화 검색' 패널을 연다
+// 검색 패널 열기
 Future<void> openSearchPanel(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
@@ -21,10 +24,11 @@ Future<void> openSearchPanel(BuildContext context) {
   );
 }
 
-// 플로팅 검색 패널: 입력창과 최근 검색어, 검색 중·답변·결과 없음 상태, 자세히 검색하기 버튼
+// 검색 패널
 class _SearchPanel extends StatefulWidget {
   const _SearchPanel();
 
+  // 상태 객체 생성
   @override
   State<_SearchPanel> createState() => _SearchPanelState();
 }
@@ -33,12 +37,14 @@ class _SearchPanelState extends State<_SearchPanel> {
   final _controller = TextEditingController();
   late final SearchSession _session;
 
+  // 초기값 설정
   @override
   void initState() {
     super.initState();
     _session = SearchSession(context.read<SearchRepository>(), context.read<ChatroomRepository>())..addListener(_refresh);
   }
 
+  // 자원 해제
   @override
   void dispose() {
     _session.dispose();
@@ -46,12 +52,12 @@ class _SearchPanelState extends State<_SearchPanel> {
     super.dispose();
   }
 
-  // 검색 상태가 바뀌면 화면을 다시 그린다
+  // 상태 변경 시 다시 그림
   void _refresh() {
     if (mounted) setState(() {});
   }
 
-  // 입력한 글을 검색하고 최근 검색어에 남긴다
+  // 검색 실행과 최근 검색어 저장
   void _submit([String? text]) {
     final q = (text ?? _controller.text).trim();
     if (q.isEmpty) return;
@@ -61,7 +67,7 @@ class _SearchPanelState extends State<_SearchPanel> {
     _session.run(q);
   }
 
-  // 패널을 닫고 같은 검색어를 채운 검색 페이지로 넘어간다
+  // 같은 검색어로 검색 화면 이동
   void _openPage() {
     final q = _controller.text;
     final nav = Navigator.of(context, rootNavigator: true);
@@ -69,6 +75,7 @@ class _SearchPanelState extends State<_SearchPanel> {
     nav.push(MaterialPageRoute(builder: (_) => SearchPage(initialQuery: q)));
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final inset = MediaQuery.of(context).viewInsets.bottom;
@@ -109,7 +116,7 @@ class _SearchPanelState extends State<_SearchPanel> {
     );
   }
 
-  // 같은 질문을 검색 페이지에서 더 자세히 보는 버튼
+  // 자세히 검색 버튼
   Widget _moreButton() {
     return SizedBox(
       width: double.infinity,

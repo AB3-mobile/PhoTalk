@@ -1,3 +1,6 @@
+// 선택한 사람의 관계 그래프를 담당하는 파일이다.
+// This file handles the relation graph of the selected person.
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -8,19 +11,18 @@ import '../people_format.dart';
 import 'people_style.dart';
 import 'person_photo.dart';
 
-// 관계 그래프에 놓일 사람 한 명 (가운데 사람과 이어지는 상대)
+// 그래프의 상대 인물
 class RelationNode {
   const RelationNode({required this.name, required this.label, this.avatarUrl, this.messageCount});
 
   final String name;
-  // 가운데 사람과의 관계 이름 (예: 친구, 팀플 파트너)
   final String label;
   final String? avatarUrl;
   final int? messageCount;
 }
 
-// 가운데에 고른 사람, 둘레에 관계 있는 사람들을 원형으로 놓고 선과 관계 이름으로 잇는 그래프
-// 사람을 누르면 작은 카드(이름·관계·메시지 수·상세 보기)가 뜬다
+// 가운데 사람과 관계 인물을 원형 배치
+// 사람을 누르면 정보 카드 표시
 class RelationGraph extends StatefulWidget {
   const RelationGraph({
     super.key,
@@ -33,9 +35,10 @@ class RelationGraph extends StatefulWidget {
   final String centerName;
   final String? centerAvatarUrl;
   final List<RelationNode> nodes;
-  // 카드의 "상세 보기"를 눌렀을 때 그 사람 이름을 알려 준다
+  // 상세 보기 선택 시 이름 전달
   final ValueChanged<String> onDetail;
 
+  // 상태 객체 생성
   @override
   State<RelationGraph> createState() => _RelationGraphState();
 }
@@ -48,12 +51,14 @@ class _RelationGraphState extends State<RelationGraph> {
   static const double _radiusY = 182;
   static const double _popupH = 124;
 
+  // 목록이 줄면 선택 해제
   @override
   void didUpdateWidget(covariant RelationGraph oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_sel != null && _sel! >= widget.nodes.length) _sel = null;
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -62,7 +67,7 @@ class _RelationGraphState extends State<RelationGraph> {
         final cx = w / 2;
         final n = widget.nodes.length;
         final rx = math.min(w / 2 - 36, 150.0);
-        // 첫 사람이 맨 위, 나머지는 시계 방향으로 같은 간격
+        // 첫 사람은 맨 위, 이후 시계 방향 배치
         final pts = <Offset>[
           for (var i = 0; i < n; i++)
             Offset(
@@ -83,7 +88,7 @@ class _RelationGraphState extends State<RelationGraph> {
                 ),
               ),
               Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _EdgePainter(center: center, ends: pts)))),
-              // 선 위의 관계 이름 (가운데에서 바깥쪽으로 58% 지점)
+              // 선 위 58% 지점의 관계 이름
               for (var i = 0; i < n; i++)
                 Positioned(
                   left: center.dx + (pts[i].dx - center.dx) * 0.58,
@@ -117,7 +122,7 @@ class _RelationGraphState extends State<RelationGraph> {
                   style: appText(17, weight: FontWeight.w800, color: AppColors.accent),
                 ),
               ),
-              // 둘레의 사람들
+              // 둘레 사람
               for (var i = 0; i < n; i++) _node(i, pts[i]),
               if (_sel != null && _sel! < n) _popup(w, center, pts[_sel!], widget.nodes[_sel!]),
             ],
@@ -127,6 +132,7 @@ class _RelationGraphState extends State<RelationGraph> {
     );
   }
 
+  // 관계 이름 알약
   Widget _labelPill(String label) {
     return Container(
       constraints: const BoxConstraints(maxWidth: 110),
@@ -140,6 +146,7 @@ class _RelationGraphState extends State<RelationGraph> {
     );
   }
 
+  // 인물 노드
   Widget _node(int i, Offset p) {
     final node = widget.nodes[i];
     final on = _sel == i;
@@ -168,7 +175,7 @@ class _RelationGraphState extends State<RelationGraph> {
     );
   }
 
-  // 고른 사람 근처에 뜨는 카드 (위쪽 사람이면 아래에, 아래쪽 사람이면 위에 놓는다)
+  // 선택한 사람의 카드, 위치에 따라 위아래 배치
   Widget _popup(double w, Offset center, Offset p, RelationNode node) {
     final popupW = math.min(w - 8, 250.0);
     final rawTop = p.dy < center.dy ? p.dy + 38 : p.dy - 38 - _popupH;
@@ -230,13 +237,14 @@ class _RelationGraphState extends State<RelationGraph> {
   }
 }
 
-// 가운데에서 각 사람까지 긋는 연한 파란 선
+// 연결선 페인터
 class _EdgePainter extends CustomPainter {
   const _EdgePainter({required this.center, required this.ends});
 
   final Offset center;
   final List<Offset> ends;
 
+  // 캔버스에 그리기
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
@@ -248,6 +256,7 @@ class _EdgePainter extends CustomPainter {
     }
   }
 
+  // 다시 그릴지 판단
   @override
   bool shouldRepaint(covariant _EdgePainter old) => old.center != center || old.ends != ends;
 }

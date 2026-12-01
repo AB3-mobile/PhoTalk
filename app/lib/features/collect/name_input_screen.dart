@@ -1,3 +1,6 @@
+// 선택한 사진에 인물 이름을 붙이는 화면을 담당하는 파일이다.
+// This file handles the screen that assigns names to the selected photos.
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -11,39 +14,42 @@ import 'widgets/person_avatar.dart';
 import 'widgets/picked_photo_image.dart';
 import 'widgets/sub_screen_scaffold.dart';
 
-// 인물 이름 입력 화면: 선택한 사진을 한 장씩 보며 나온 사람 이름을 적는다 (자동완성 지원)
+// 인물 이름 입력 화면
 class NameInputScreen extends StatefulWidget {
   const NameInputScreen({super.key, required this.controller});
 
   final CollectController controller;
 
+  // 상태 객체 생성
   @override
   State<NameInputScreen> createState() => _NameInputScreenState();
 }
 
 class _NameInputScreenState extends State<NameInputScreen> {
-  // 지금 보고 있는 사진의 순서 (0부터)
   int _index = 0;
-  // 이름 입력칸
   final TextEditingController _text = TextEditingController();
-  // 아래 썸네일 줄의 가로 스크롤
   final ScrollController _strip = ScrollController();
 
+  // 선택한 사진 번호 목록
   List<int> get _photos => widget.controller.selectedPhotos;
+  // 현재 사진 번호
   int get _current => _photos[_index];
+  // 마지막 사진 여부
   bool get _isLast => _index == _photos.length - 1;
 
+  // 초기값 설정
   @override
   void initState() {
     super.initState();
     _text.text = widget.controller.photoNames[_current] ?? '';
-    // 사진만 추가할 때는 서버에서 얼굴을 매칭해 이름을 미리 채운다
+    // 사진만 추가할 때는 얼굴 매칭으로 이름 미리 채움
     if (widget.controller.autoMatchEnabled) {
       widget.controller.addListener(_onControllerChanged);
       widget.controller.autoMatch(context.read<PhotoRepository>());
     }
   }
 
+  // 자원 해제
   @override
   void dispose() {
     widget.controller.removeListener(_onControllerChanged);
@@ -52,7 +58,7 @@ class _NameInputScreenState extends State<NameInputScreen> {
     super.dispose();
   }
 
-  // 매칭 결과가 오면 상태 표시를 갱신하고, 비어 있는 입력칸에는 자동으로 채워진 이름을 넣는다
+  // 매칭 결과로 빈 입력칸 채움
   void _onControllerChanged() {
     if (!mounted) return;
     final name = widget.controller.photoNames[_current];
@@ -61,24 +67,24 @@ class _NameInputScreenState extends State<NameInputScreen> {
     });
   }
 
-  // 사진만 추가할 때는 이름을 직접 적지 않고 고른 대화방 참여자 목록에서 고른다
+  // 사진만 추가할 때는 참여자 목록에서 선택
   bool get _picking => widget.controller.autoMatchEnabled;
 
-  // 지금 사진의 이름을 저장한다 (바뀐 게 없으면 그대로 둬서 늦게 온 자동 매칭이 채울 수 있게 한다)
-  // 목록에서 고르는 경우는 누를 때 바로 저장하므로 할 일이 없다
+  // 바뀐 이름만 저장, 늦게 온 자동 매칭 반영 가능
+  // 목록 선택은 누를 때 저장
   void _save() {
     if (_picking) return;
     final c = widget.controller;
     if (_text.text.trim() != (c.photoNames[_current] ?? '')) c.setName(_current, _text.text);
   }
 
-  // 참여자 한 명을 이 사진의 사람으로 고른다 (이미 고른 사람을 다시 누르면 해제)
+  // 참여자 선택, 다시 누르면 해제
   void _pickPerson(String name) {
     final c = widget.controller;
     c.setName(_current, c.photoNames[_current] == name ? '' : name);
   }
 
-  // 사진을 옮기고 입력칸과 썸네일 줄을 그 사진에 맞춘다
+  // 사진 이동과 입력칸, 썸네일 위치 맞춤
   void _goTo(int index) {
     setState(() {
       _index = index;
@@ -93,24 +99,25 @@ class _NameInputScreenState extends State<NameInputScreen> {
     }
   }
 
-  // 이름을 저장하고 다음 사진으로 간다 (마지막이면 끝내고 돌아간다)
+  // 저장 후 다음 사진, 마지막이면 종료
   void _next() {
     _save();
     _isLast ? Navigator.pop(context, true) : _goTo(_index + 1);
   }
 
-  // 이름 없이 다음 사진으로 넘어간다
+  // 이름 없이 다음 사진
   void _skip() {
     widget.controller.setName(_current, '');
     _isLast ? Navigator.pop(context, true) : _goTo(_index + 1);
   }
 
-  // 이전 사진으로 가고, 첫 사진이면 이 화면을 닫는다
+  // 이전 사진, 첫 사진이면 종료
   void _prev() {
     _save();
     _index == 0 ? Navigator.pop(context) : _goTo(_index - 1);
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return SubScreenScaffold(
@@ -166,7 +173,7 @@ class _NameInputScreenState extends State<NameInputScreen> {
     );
   }
 
-  // 처음 데이터 수집할 때: 이름을 직접 적는 입력칸 + 자동완성
+  // 이름 입력칸과 자동완성
   List<Widget> _buildNameField() {
     return [
       TextField(
@@ -198,7 +205,7 @@ class _NameInputScreenState extends State<NameInputScreen> {
     ];
   }
 
-  // 아래 고정 버튼 (이전 / 다음 사진·완료)
+  // 하단 이동 버튼
   Widget _buildBottom() {
     return Row(
       children: [
@@ -226,14 +233,13 @@ class _NameInputScreenState extends State<NameInputScreen> {
     );
   }
 
-  // 사진만 추가할 때: 고른 대화방 참여자 중에서 이 사진의 사람을 고른다
-  // 자동 매칭된 사람은 (고른 사람이 바뀌어도) 항상 맨 위에 둔다
+  // 참여자 선택 목록, 자동 매칭된 사람은 맨 위 고정
   Widget _buildPeoplePicker() {
     final c = widget.controller;
     final people = c.knownPeople;
     final matched = c.photoMatches[_current]?.bestName;
     final selected = c.photoNames[_current];
-    // 원래 순서 번호는 아바타 색을 유지하려고 같이 들고 다닌다
+    // 아바타 색 유지를 위해 원래 번호 보관
     final order = List.generate(people.length, (i) => i)
       ..sort((a, b) {
         final am = people[a].name == matched ? 0 : 1;
@@ -262,7 +268,7 @@ class _NameInputScreenState extends State<NameInputScreen> {
     );
   }
 
-  // 참여자 한 줄 (고른 사람은 파란 배경·테두리와 체크, 자동 매칭된 사람은 '자동 매칭' 표시)
+  // 참여자 한 줄
   Widget _personRow(int colorIndex, String name, int messages, {required bool on, required bool auto}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
@@ -304,7 +310,7 @@ class _NameInputScreenState extends State<NameInputScreen> {
     );
   }
 
-  // 지금 사진의 얼굴 자동 매칭 상태 (확인 중, 자동 매칭+유사도, 못 찾음, 얼굴 없음, 실패)
+  // 얼굴 자동 매칭 상태 표시
   Widget _buildMatchStatus() {
     final c = widget.controller;
     final match = c.photoMatches[_current];
@@ -325,7 +331,7 @@ class _NameInputScreenState extends State<NameInputScreen> {
     final name = match.bestName;
     final sim = match.bestSimilarity;
     if (name == null) return Text('아는 얼굴을 찾지 못했어요', style: appText(11, color: AppColors.textSecondary));
-    // 사용자가 다른 이름으로 바꿨으면 자동 매칭 표시는 숨긴다
+    // 다른 이름을 고르면 자동 매칭 표시 숨김
     final current = _picking ? c.photoNames[_current] : _text.text.trim();
     if (current != name) return const SizedBox.shrink();
     return Row(
@@ -341,7 +347,7 @@ class _NameInputScreenState extends State<NameInputScreen> {
     );
   }
 
-  // 선택한 사진들의 작은 썸네일 줄 (이름 끝난 사진은 체크, 지금 사진은 파란 테두리)
+  // 썸네일 줄
   Widget _buildStrip() {
     return SizedBox(
       height: 52,
@@ -387,7 +393,7 @@ class _NameInputScreenState extends State<NameInputScreen> {
     );
   }
 
-  // 입력한 글자로 시작하는 대화 참여자를 아래에 자동완성 목록으로 보여 준다 (입력이 비어 있으면 전체)
+  // 입력 글자로 시작하는 참여자 자동완성
   Widget _buildSuggestions() {
     final q = _text.text.trim();
     final counts = widget.controller.messageCounts;

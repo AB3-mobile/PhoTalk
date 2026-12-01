@@ -1,8 +1,11 @@
+// 웹과 PC에서만 파일 끌어놓기를 켜는 파일이다.
+// This file enables file drag and drop only on web and desktop.
+
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-// 파일 끌어놓기는 웹/PC에서만 켜고, 안드로이드·iOS에서는 child만 그대로 돌려준다
+// 모바일에서는 child만 그대로 반환하는 끌어놓기 영역
 class PlatformDropTarget extends StatelessWidget {
   const PlatformDropTarget({
     super.key,
@@ -17,10 +20,11 @@ class PlatformDropTarget extends StatelessWidget {
   final void Function(DropEventDetails)? onDragExited;
   final void Function(DropDoneDetails)? onDragDone;
 
-  // 모바일(안드로이드·iOS)인지 여부, 웹은 모바일 브라우저여도 끌어놓기 허용
+  // 안드로이드와 iOS 여부 판별, 모바일 브라우저 웹은 끌어놓기 허용
   static bool get _isMobile =>
       !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
 
+  // 플랫폼에 따라 끌어놓기 영역 적용 여부 결정
   @override
   Widget build(BuildContext context) {
     if (_isMobile) return child;

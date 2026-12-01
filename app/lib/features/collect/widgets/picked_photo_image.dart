@@ -1,9 +1,12 @@
+// 선택한 사진을 화면에 표시하는 파일이다.
+// This file displays a picked photo.
+
 import 'package:flutter/material.dart';
 
 import '../../../core/app_colors.dart';
 import '../collect_data.dart';
 
-// 고른 실제 사진을 둥근 모서리 칸에 꽉 채워 보여 준다 (HEIC처럼 이 기기가 못 그리는 형식이면 사진 아이콘으로 대신한다)
+// 사진 표시, 지원하지 않는 형식은 아이콘으로 대체
 class PickedPhotoImage extends StatelessWidget {
   const PickedPhotoImage({
     super.key,
@@ -14,9 +17,10 @@ class PickedPhotoImage extends StatelessWidget {
 
   final PickedPhoto photo;
   final double radius;
-  // true면 어둡게 덮는다 (이름 입력이 끝난 사진 표시)
+  // true면 어둡게 표시
   final bool dim;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
@@ -28,7 +32,7 @@ class PickedPhotoImage extends StatelessWidget {
             photo.bytes,
             fit: BoxFit.cover,
             gaplessPlayback: true,
-            // 그리드에 원본 해상도를 그대로 올리면 메모리를 많이 쓰므로 작게 디코드한다
+            // 메모리 절약을 위해 작게 디코딩
             cacheWidth: 600,
             errorBuilder: (_, _, _) => const ColoredBox(
               color: AppColors.tileBg,

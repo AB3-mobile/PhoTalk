@@ -1,69 +1,67 @@
-# PhoTalk 구조 설계 (계층 · 의존 방향)
+# PhoTalk 구조
 
-## 1. 전체 그림
+[English](#english)
 
-```
-[ Flutter 앱 ]  --HTTP/JSON-->  [ Flask 서버 ]  -->  MySQL / GraphRAG 산출물 / OpenAI
-   app/                           backend/
-```
+## 전체 구성
 
-앱과 서버는 **HTTP API 계약**으로만 연결한다. 서로의 코드를 import하지 않는다.
-API 계약(요청·응답 모양)은 `docs/API.md`에 적고, 둘 다 이 문서를 기준으로 맞춘다.
-
-## 2. 앱(Flutter) 계층
-
-```
-features  (화면 + 상태)   ──▶  domain  ◀──  data  (서버/더미 구현)
-                          (모델 + 인터페이스)
-                          
-core (공통 위젯·테마)  : 어디서나 쓸 수 있고, 아무것도 import하지 않는다
-```
-
-| 계층 | 들어가는 것 | import 가능한 것 | import 금지 |
-|---|---|---|---|
-| `domain/` | 모델(Member, Relation …), Repository **인터페이스** | Dart 기본 라이브러리만 | Flutter, http, data, features |
-| `data/` | 인터페이스 구현 (`api/`, `mock/`), JSON 변환 | domain | features |
-| `features/` | 화면, 상태(Provider/ViewModel), 위젯 | domain, core | data (직접 import 금지) |
-| `core/` | 테마, 공통 위젯 | Flutter | domain 이하 전부 |
-| `main.dart` | **조립**: 어떤 구현을 쓸지 고르고 주입 | 전부 | — |
-
-규칙 한 줄: **화살표는 domain 쪽으로만 향한다.** `features`는 `data`를 모르고, `domain`은 아무도 모른다.
-구현 교체(더미 → 서버)는 `main.dart` 한 곳에서만 일어난다.
-
-### 폴더
-
-```
-app/lib/
-  main.dart
-  core/
-  domain/
-    models/
-    repositories/      # 기능별 Repository 인터페이스
-  data/
-    api/               # api_client.dart + *_repository_api.dart
-    mock/              # *_repository_mock.dart + assets/mock/*.json
-  features/
-    <기능명>/          # 화면 + 상태 + 위젯 (기능 하나 = 폴더 하나)
-```
-
-`features/` 폴더 하나 = 기능 하나. **한 기능을 고칠 때 한 폴더만 열면 된다(응집도).**
-기능 폴더끼리는 서로 import하지 않는다(필요하면 domain으로 올린다).
-기능 폴더 이름과 화면 배정은 담당자가 정하고, 화면 ID는 화면 설계서를 따른다.
-
-## 3. 서버(Flask) 계층
-
-```
-routes (HTTP)  ──▶  services (기능 흐름)  ──▶  repositories (MySQL 읽기/쓰기)
-                         │
-                         └──▶  ports (LLM · 임베딩 인터페이스)  ◀──  OpenAI 구현
-```
-
-| 계층 | 역할 | 비고 |
+| 구성 | 위치 | 역할 |
 |---|---|---|
-| routes | 요청 검증, JSON 반환만 | 지금 `app.py` 한 파일 → 기능별 Blueprint(members, stats, search, upload)로 분리 |
-| services | 기능 로직 | 현재 `util/` 일부가 해당 |
-| repositories | DB 접근 | 현재 `util/database/` |
-| ports | LLM·임베딩 호출 **인터페이스** | OpenAI 구현은 한 모듈에만 둔다 |
+| Flutter 앱 | `app/` | 화면. 서버와 HTTP로 통신한다 |
+| Flask 서버 | `backend/` | API, 인덱싱, 질의, 통계, 사진 처리 |
+| 저장소와 외부 서비스 | MySQL, GraphRAG 결과 파일, OpenAI | 서버만 접근한다 |
 
-규칙: routes는 repositories를 직접 부르지 않는다. DB·OpenAI는 services 아래에서만 만난다.
+앱과 서버는 HTTP API로만 연결하며 서로의 코드를 import하지 않는다. 호출 목록은 [INTEGRATION.md](INTEGRATION.md)에 있다.
 
+## 앱 계층
+
+의존 방향은 `features → domain ← data`다.
+
+| 계층 | 들어가는 것 | 규칙 |
+|---|---|---|
+| `domain/` | 모델, Repository 인터페이스 | Dart 기본 라이브러리와 domain 안의 파일만 import한다 |
+| `data/` | 인터페이스 구현인 `api/`, `mock/` | domain과 core를 사용하며 features는 import하지 않는다 |
+| `features/` | 화면, 상태, 위젯 | data를 직접 import하지 않는다 |
+| `core/` | 서버 주소, 색, 글자, 테마, 파일 끌어놓기 | domain, data, features를 import하지 않는다 |
+| `main.dart` | 조립 | 사용할 구현을 골라 Provider로 넣는다 |
+
+`features/`는 기능마다 폴더를 나눈다. 메뉴 이동과 공통 위젯 때문에 기능 폴더끼리는 서로 import할 수 있다.
+
+## 서버 계층
+
+| 계층 | 위치 | 역할 |
+|---|---|---|
+| 라우트 | `src/app.py` | 요청 처리, JSON 응답 |
+| 로직 | `src/util/` | 파싱, 인덱싱, 질의, 통계, 사진 |
+| 백그라운드 작업 | `src/util/jobs/` | 작업 상태, 인덱싱 파이프라인 |
+| DB 접근 | `src/util/database/` | MySQL 읽기와 쓰기 |
+| 설정 | `src/config/` | 경로, DB 접속 |
+| 템플릿 | `parquet_template/` | GraphRAG 설정과 프롬프트 |
+
+# English
+
+PhoTalk consists of a Flutter app in `app/` and a Flask server in `backend/`. They communicate only through the HTTP API listed in [INTEGRATION.md](INTEGRATION.md). Only the server accesses MySQL, the GraphRAG output files and OpenAI.
+
+## App layers
+
+Dependencies point as `features → domain ← data`.
+
+| Layer | Contents | Rule |
+|---|---|---|
+| `domain/` | Models, repository interfaces | Imports only Dart libraries and domain files |
+| `data/` | Implementations in `api/` and `mock/` | Uses domain and core, never features |
+| `features/` | Screens, state, widgets | Never imports data directly |
+| `core/` | Server address, colors, text, theme, file drop | Never imports domain, data or features |
+| `main.dart` | Assembly | Chooses implementations and provides them |
+
+Feature folders may import each other for navigation and shared widgets.
+
+## Server layers
+
+| Layer | Location | Role |
+|---|---|---|
+| Routes | `src/app.py` | Requests and JSON responses |
+| Logic | `src/util/` | Parsing, indexing, queries, statistics, photos |
+| Background jobs | `src/util/jobs/` | Job state and the indexing pipeline |
+| Database | `src/util/database/` | MySQL reads and writes |
+| Config | `src/config/` | Paths and DB connection |
+| Templates | `parquet_template/` | GraphRAG settings and prompts |

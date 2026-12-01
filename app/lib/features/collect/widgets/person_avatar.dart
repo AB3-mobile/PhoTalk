@@ -1,12 +1,16 @@
+// 인물 아바타를 정의하는 파일이다.
+// This file defines the person avatar.
+
 import 'package:flutter/material.dart';
 
-// 사람 모양 아이콘이 들어간 둥근 아바타 (번호에 따라 파랑/청록/보라 색을 돌려 쓴다)
+// 번호에 따라 색이 바뀌는 아바타
 class PersonAvatar extends StatelessWidget {
   const PersonAvatar({super.key, required this.index, this.size = 44});
 
   final int index;
   final double size;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     const palettes = [

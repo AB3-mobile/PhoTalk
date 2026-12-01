@@ -1,10 +1,13 @@
+// 점선 테두리 상자를 정의하는 파일이다.
+// This file defines the box with a dashed border.
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../../../core/app_colors.dart';
 
-// 점선 테두리의 둥근 상자 (대화방 추가·사진 선택 같은 눌러서 추가하는 칸에 쓴다)
+// 추가 영역에 쓰는 점선 상자
 class DashedBox extends StatelessWidget {
   const DashedBox({
     super.key,
@@ -21,6 +24,7 @@ class DashedBox extends StatelessWidget {
   final Color? fillColor;
   final Color borderColor;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(12);
@@ -43,12 +47,13 @@ class DashedBox extends StatelessWidget {
   }
 }
 
-// 둥근 사각형 테두리를 짧은 선분으로 끊어서 점선으로 그리는 페인터
+// 점선 테두리 페인터
 class _DashedBorderPainter extends CustomPainter {
   const _DashedBorderPainter(this.color);
 
   final Color color;
 
+  // 캔버스에 그리기
   @override
   void paint(Canvas canvas, Size size) {
     final rrect = RRect.fromRectAndRadius(
@@ -72,6 +77,7 @@ class _DashedBorderPainter extends CustomPainter {
     }
   }
 
+  // 다시 그릴지 판단
   @override
   bool shouldRepaint(covariant _DashedBorderPainter oldDelegate) =>
       oldDelegate.color != color;

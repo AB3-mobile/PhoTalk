@@ -1,3 +1,6 @@
+// 대화방 선택 시트를 담당하는 파일이다.
+// This file handles the chatroom selection sheet.
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -18,7 +21,7 @@ const _roomSortItems = <(String, _RoomSort)>[
   ('최근 대화순', _RoomSort.recent),
 ];
 
-// 아래에서 올라오는 채팅방 선택 시트를 열고, 고른 대화방 id를 돌려준다 (닫으면 null)
+// 시트에서 고른 대화방 id 반환, 닫으면 null
 Future<String?> showRoomSheet(
   BuildContext context, {
   required List<Chatroom> rooms,
@@ -38,6 +41,7 @@ Future<String?> showRoomSheet(
   );
 }
 
+// 시트 본문
 class _RoomSheet extends StatefulWidget {
   const _RoomSheet({required this.rooms, required this.selectedId, required this.first, required this.last});
 
@@ -46,6 +50,7 @@ class _RoomSheet extends StatefulWidget {
   final DateTime first;
   final DateTime last;
 
+  // 상태 객체 생성
   @override
   State<_RoomSheet> createState() => _RoomSheetState();
 }
@@ -58,13 +63,14 @@ class _RoomSheetState extends State<_RoomSheet> {
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _pillKey = GlobalKey();
 
+  // 초기값 설정
   @override
   void initState() {
     super.initState();
     _loadMoods();
   }
 
-  // 방마다 분위기를 불러온다 (실패한 방은 분위기 없이 보여 준다)
+  // 방별 분위기 조회, 실패 시 생략
   Future<void> _loadMoods() async {
     final repo = context.read<PeopleRepository>();
     await Future.wait(widget.rooms.map((r) async {
@@ -75,8 +81,10 @@ class _RoomSheetState extends State<_RoomSheet> {
     }));
   }
 
+  // 대화방의 대표 분위기
   ChatroomMood? _moodOf(Chatroom r) => _moods[r.id]?.representative(widget.last);
 
+  // 정렬한 대화방 목록
   List<Chatroom> get _sorted {
     final list = [...widget.rooms];
     switch (_sort) {
@@ -97,6 +105,7 @@ class _RoomSheetState extends State<_RoomSheet> {
     return list;
   }
 
+  // 정렬 목록 열기와 닫기
   void _toggleSort() {
     if (_sortOpen) {
       setState(() => _sortOpen = false);
@@ -110,8 +119,10 @@ class _RoomSheetState extends State<_RoomSheet> {
     setState(() => _sortOpen = true);
   }
 
+  // 현재 정렬 이름
   String get _sortLabel => _roomSortItems.firstWhere((e) => e.$2 == _sort).$1;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final rooms = _sorted;
@@ -179,7 +190,7 @@ class _RoomSheetState extends State<_RoomSheet> {
   }
 }
 
-// 대화방 한 줄 카드 (고른 방은 파란 테두리와 체크 표시)
+// 대화방 카드
 class _RoomCard extends StatelessWidget {
   const _RoomCard({required this.room, required this.mood, required this.selected, required this.onTap});
 
@@ -188,6 +199,7 @@ class _RoomCard extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final desc = mood?.description ?? '';

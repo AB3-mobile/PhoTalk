@@ -1,6 +1,5 @@
-# 카카오톡 대화 내보내기 텍스트를 파싱해 메시지 목록으로 정규화하고, 방 이름 추출과 인덱싱용 블록·방 ID 생성까지 처리한다.
-
-# Parses KakaoTalk chat export text into a normalized list of messages, and handles room-name extraction and building indexing blocks and room IDs.
+# 카카오톡 대화 파일을 읽어 메시지와 블록으로 바꾸는 파일이다.
+# This file parses KakaoTalk exports into messages and blocks.
 
 import re
 import hashlib
@@ -8,39 +7,38 @@ import datetime
 
 from config.settings import MAIL_BLOCK_SEP
 
-# 하루 대화가 너무 길면 GraphRAG 청킹/엔티티 단위가 다루기 힘들어지므로 블록을 나눠서 저장
+# 긴 하루 대화는 블록을 나눠 저장
 MESSAGE_MAX_MESSAGES_PER_BLOCK = 400
 
-# ── 메시지 매칭 정규식 ──
-# 모바일(안드로이드/iOS) 신형: "2024년 1월 1일 오후 3:20, 홍길동 : 내용" (한 줄에 날짜+시간+이름 전부 포함)
+# 모바일 형식: 2024년 1월 1일 오후 3:20, 홍길동 : 내용
 _MOBILE_MSG_RE = re.compile(
     r'^(?P<y>\d{4})년\s*(?P<mo>\d{1,2})월\s*(?P<d>\d{1,2})일\s+(?P<ap>오전|오후)\s*(?P<h>\d{1,2}):(?P<mi>\d{2}),\s*(?P<name>.+?)\s*:\s*(?P<msg>.*)$'
 )
-# 모바일 대체 포맷: "2024. 1. 1. 오후 3:20, 홍길동 : 내용"
+# 모바일 대체 형식: 2024. 1. 1. 오후 3:20, 홍길동 : 내용
 _MOBILE_MSG_ALT_RE = re.compile(
     r'^(?P<y>\d{4})\.\s*(?P<mo>\d{1,2})\.\s*(?P<d>\d{1,2})\.\s+(?P<ap>오전|오후)\s*(?P<h>\d{1,2}):(?P<mi>\d{2}),\s*(?P<name>.+?)\s*:\s*(?P<msg>.*)$'
 )
-# 모바일 시스템 메시지(입장/퇴장 등): "2024년 1월 1일 오후 3:20: 홍길동님이 들어왔습니다." (이름:내용 구분 콤마가 없음)
+# 모바일 입장, 퇴장 등 시스템 메시지
 _MOBILE_SYS_RE = re.compile(
     r'^(?P<y>\d{4})년\s*(?P<mo>\d{1,2})월\s*(?P<d>\d{1,2})일\s+(?P<ap>오전|오후)\s*(?P<h>\d{1,2}):(?P<mi>\d{2}):\s*(?P<msg>.*)$'
 )
-# PC(윈도우) 내보내기: "[홍길동] [오후 3:20] 내용" — 날짜는 줄에 없고 별도 구분선에서만 나옴
+# PC 형식: [홍길동] [오후 3:20] 내용, 날짜는 구분선에만 표시
 _PC_MSG_RE = re.compile(
     r'^\[(?P<name>.+?)\]\s*\[(?P<ap>오전|오후)\s*(?P<h>\d{1,2}):(?P<mi>\d{2})\]\s*(?P<msg>.*)$'
 )
-# PC 날짜 구분선: "--------------- 2024년 1월 1일 월요일 ---------------"
+# PC 날짜 구분선
 _DATE_SEP_RE = re.compile(
     r'^-+\s*(?P<y>\d{4})년\s*(?P<mo>\d{1,2})월\s*(?P<d>\d{1,2})일.*-+$'
 )
-# 모바일 날짜 구분선(대시 없이 "2024년 1월 1일 월요일" 단독 줄로만 나오는 경우 — 실제 안드로이드 export에서 확인됨)
+# 대시 없는 모바일 날짜 줄
 _BARE_DATE_SEP_RE = re.compile(
     r'^(?P<y>\d{4})년\s*(?P<mo>\d{1,2})월\s*(?P<d>\d{1,2})일\s*(?:월요일|화요일|수요일|목요일|금요일|토요일|일요일)?\s*$'
 )
-# 파일 맨 앞 헤더에서 방 이름 후보 추출용: "카카오톡 대화 : 가족톡" / "가족톡 님과 카카오톡 대화"
+# 첫 줄에서 방 이름 추출용
 _ROOM_NAME_HINT_RE = re.compile(r'카카오톡\s*대화\s*[:：]?\s*(?P<name>.+)')
 
 
-# 오전/오후 표기와 12시간제 시각을 24시간제 정수 시(hour)로 변환한다
+# 오전, 오후 시각을 24시간제로 변환
 def _to_24h(ap: str, h) -> int:
     h = int(h)
     if ap == "오후" and h != 12:
@@ -50,10 +48,10 @@ def _to_24h(ap: str, h) -> int:
     return h
 
 
-# 카카오톡 대화 내보내기 텍스트를 모바일/PC 포맷 구분 없이 파싱해 메시지 dict 리스트로 정규화한다
+# 모바일과 PC 형식을 메시지 목록으로 변환
 def parse_message_export(raw_text: str) -> list[dict]:
     messages: list[dict] = []
-    current_date = None  # PC 포맷에서 날짜 구분선으로만 갱신되는 "현재 날짜" 컨텍스트
+    current_date = None  # PC 형식의 현재 날짜
 
     for raw_line in raw_text.splitlines():
         line = raw_line.rstrip()
@@ -94,14 +92,14 @@ def parse_message_export(raw_text: str) -> list[dict]:
             messages.append({"dt": dt, "sender": m.group("name").strip(), "text": m.group("msg"), "is_system": False})
             continue
 
-        # 위 패턴에 매치되지 않는 줄은 직전 메시지의 연속 줄(멀티라인 메시지: 사진 전송 안내 뒤 텍스트, 줄바꿈 포함 메시지 등)로 간주.
+        # 패턴에 없는 줄은 직전 메시지에 이어 붙임
         if messages:
             messages[-1]["text"] += "\n" + line
 
     return messages
 
 
-# 파일 헤더에서 방 이름 후보를 추출하고, 못 찾으면 fallback(보통 업로드 파일명)을 반환한다
+# 방 이름 추출, 실패 시 fallback 반환
 def guess_room_name(raw_text: str, fallback: str) -> str:
     for line in raw_text.splitlines()[:5]:
         line = line.strip()
@@ -110,11 +108,11 @@ def guess_room_name(raw_text: str, fallback: str) -> str:
         m = _ROOM_NAME_HINT_RE.search(line)
         if m and m.group("name").strip():
             return m.group("name").strip()
-        break  # 첫 non-blank 줄만 후보로 봄
+        break  # 첫 번째 내용 줄만 확인
     return fallback
 
 
-# 메시지 목록을 날짜별(+너무 많으면 max_per_block개씩)로 묶어 GraphRAG 인풋용 "메일 블록" 텍스트로 변환한다
+# 날짜별로 묶어 인덱싱용 블록 생성
 def build_message_blocks(messages: list[dict], room_name: str, max_per_block: int = MESSAGE_MAX_MESSAGES_PER_BLOCK) -> list[str]:
     if not messages:
         return []
@@ -170,7 +168,7 @@ def build_message_blocks(messages: list[dict], room_name: str, max_per_block: in
     return blocks
 
 
-# 대화방 이름을 SHA1 hex로 해싱해 40자 고정 길이의 안정적인 합성 ID를 만든다 (InnoDB 인덱스 길이 제한 회피용)
+# 방 이름을 해시해 고정 길이 ID 생성
 def build_room_id(room_name: str) -> str:
     normalized = (room_name or "").strip()
     return hashlib.sha1(normalized.encode("utf-8")).hexdigest()

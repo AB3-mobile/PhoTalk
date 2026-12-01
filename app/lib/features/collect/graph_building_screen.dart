@@ -1,3 +1,6 @@
+// 그래프 구축 진행률을 보여 주는 화면을 담당하는 파일이다.
+// This file handles the screen that shows graph building progress.
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -14,42 +17,42 @@ import 'graph_done_screen.dart';
 import 'widgets/main_header.dart';
 import 'widgets/next_button.dart';
 
-// 그래프 만드는 중 화면: 서버 인덱싱 진행률을 원형 그래프와 4단계 목록으로 보여 주고, 끝나면 완성 화면으로 넘어간다
+// 그래프 구축 중 화면
 class GraphBuildingScreen extends StatefulWidget {
   const GraphBuildingScreen({super.key, required this.controller});
 
   final CollectController controller;
 
+  // 상태 객체 생성
   @override
   State<GraphBuildingScreen> createState() => _GraphBuildingScreenState();
 }
 
 class _GraphBuildingScreenState extends State<GraphBuildingScreen> {
-  // 구축 단계 이름과 설명 (서버가 단계별 이름을 주지 않아 진행률 구간으로 나눈다)
+  // 서버가 단계 이름을 주지 않아 진행률 구간으로 구분
   static const _titles = ['대화 파싱', '인물·관계 추출', '사진 매칭', '정리'];
-  // 단계가 끝나는 진행률 경계 (서버 진행 지점에 맞춘 값: 변환 15 / 엔티티·관계 추출 82까지 / 커뮤니티 리포트·마무리 100)
-  // 사진이 없으면 '사진 매칭'은 구간 없이 건너뛰고, 있으면 70~82 구간을 쓴다
+  // 서버 진행 지점에 맞춘 단계 경계, 사진이 없으면 사진 매칭 생략
   List<int> get _bounds => widget.controller.photoCount == 0 ? [15, 82, 82, 100] : [15, 70, 82, 100];
 
-  // 지금 진행률 0~100 (작업이 여러 개면 가장 느린 것 기준)
   int _progress = 0;
-  // 실패 문구 (없으면 null)
   String? _error;
   Timer? _timer;
 
+  // 초기값 설정
   @override
   void initState() {
     super.initState();
     _start();
   }
 
+  // 자원 해제
   @override
   void dispose() {
     _timer?.cancel();
     super.dispose();
   }
 
-  // 아직 서버에 안 올린 대화방과 사진을 올려 그래프 구축을 시작시킨 뒤, 2초마다 진행률을 확인한다
+  // 대화방과 사진 업로드 후 2초마다 진행률 확인
   Future<void> _start() async {
     final c = widget.controller;
     final repo = context.read<ChatroomRepository>();
@@ -63,7 +66,7 @@ class _GraphBuildingScreenState extends State<GraphBuildingScreen> {
           filename: chat.preview.fileName,
           roomName: chat.displayName,
         );
-        // 파싱·저장이 끝날 때까지 기다린 뒤 서버가 시작한 구축 작업 ID를 받는다
+        // 파싱 완료 후 구축 작업 ID 수신
         while (mounted) {
           final st = await repo.getUploadStatus(jobId);
           if (st.isError) throw Exception(st.error ?? '업로드 실패');
@@ -74,7 +77,7 @@ class _GraphBuildingScreenState extends State<GraphBuildingScreen> {
           await Future.delayed(const Duration(seconds: 1));
         }
       }
-      // 사진을 한 장씩 올린다 (서버가 저장하면서 얼굴 벡터를 뽑고 입력한 이름과 연결한다)
+      // 사진 업로드, 서버에서 얼굴 벡터 추출과 이름 연결
       final photos = c.selectedPhotoFiles;
       while (c.uploadedPhotoCount < photos.length && mounted) {
         final i = c.uploadedPhotoCount;
@@ -94,10 +97,10 @@ class _GraphBuildingScreenState extends State<GraphBuildingScreen> {
     _timer = Timer.periodic(const Duration(seconds: 2), (_) => _poll());
   }
 
-  // 서버에 진행률을 물어 화면에 반영하고, 모두 끝났으면 완성 화면으로 간다
+  // 진행률 조회, 모두 끝나면 완성 화면 이동
   Future<void> _poll() async {
     final ids = widget.controller.graphJobIds;
-    // 진행 중인 작업이 없으면(이미 인덱싱된 대화방) 바로 완료로 본다
+    // 진행 중 작업이 없으면 완료 처리
     if (ids.isEmpty) return _finish();
     try {
       final repo = context.read<ChatroomRepository>();
@@ -108,16 +111,16 @@ class _GraphBuildingScreenState extends State<GraphBuildingScreen> {
         setState(() => _error = all.firstWhere((s) => s.isFailed).message);
         return;
       }
-      // 서버 진행률이 잠깐 내려가도 화면의 퍼센트는 줄어들지 않게 한다
+      // 화면 퍼센트 감소 방지
       final lowest = all.map((s) => s.progress).reduce(math.min);
       setState(() => _progress = math.max(_progress, lowest));
       if (all.every((s) => s.isDone)) _finish();
     } catch (_) {
-      // 잠깐 연결이 끊겨도 다음 주기에 다시 시도한다
+    // 연결 끊김은 다음 주기에 재시도
     }
   }
 
-  // 진행률을 100으로 채우고 잠깐 뒤 완성 화면으로 바꾼다
+  // 100 표시 후 완성 화면 전환
   void _finish() {
     _timer?.cancel();
     if (!mounted) return;
@@ -131,7 +134,7 @@ class _GraphBuildingScreenState extends State<GraphBuildingScreen> {
     });
   }
 
-  // 진행률로 현재 단계(0~3)를 구한다 (100이면 4)
+  // 진행률에 해당하는 단계 계산
   int get _step {
     if (_progress >= 100) return 4;
     for (var i = 0; i < _bounds.length; i++) {
@@ -140,6 +143,7 @@ class _GraphBuildingScreenState extends State<GraphBuildingScreen> {
     return 3;
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
@@ -152,7 +156,7 @@ class _GraphBuildingScreenState extends State<GraphBuildingScreen> {
     ];
 
     return PopScope(
-      canPop: false, // 구축 중에는 뒤로 가지 않는다 (작업은 서버에서 계속 진행된다)
+      canPop: false, // 구축 중 뒤로 가기 차단
       child: Scaffold(
         backgroundColor: AppColors.background,
         body: SafeArea(
@@ -199,12 +203,13 @@ class _GraphBuildingScreenState extends State<GraphBuildingScreen> {
   }
 }
 
-// 가운데에 전체 진행률(%)이 있는 원형 진행 그래프
+// 원형 진행 그래프
 class _Ring extends StatelessWidget {
   const _Ring({required this.percent});
 
   final int percent;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -229,12 +234,13 @@ class _Ring extends StatelessWidget {
   }
 }
 
-// 연한 바탕 원 위에 진행 비율만큼 파란 호를 그리는 페인터 (위쪽에서 시계 방향)
+// 진행 비율만큼 호를 그리는 페인터
 class _RingPainter extends CustomPainter {
   const _RingPainter(this.value);
 
   final double value;
 
+  // 캔버스에 그리기
   @override
   void paint(Canvas canvas, Size size) {
     const stroke = 16.0;
@@ -253,13 +259,14 @@ class _RingPainter extends CustomPainter {
     );
   }
 
+  // 다시 그릴지 판단
   @override
   bool shouldRepaint(covariant _RingPainter old) => old.value != value;
 }
 
 enum _StepState { done, current, waiting }
 
-// 단계 목록의 한 줄 (왼쪽 원 아이콘과 이어진 선, 제목, 설명, 오른쪽 상태)
+// 단계 목록의 한 줄
 class _StepRow extends StatelessWidget {
   const _StepRow({
     required this.title,
@@ -273,6 +280,7 @@ class _StepRow extends StatelessWidget {
   final _StepState state;
   final bool isLast;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final waiting = state == _StepState.waiting;
@@ -326,12 +334,13 @@ class _StepRow extends StatelessWidget {
   }
 }
 
-// 단계 상태를 나타내는 원 (완료: 파란 체크, 진행 중: 파란 테두리와 점, 대기: 회색 빈 원)
+// 단계 상태 원
 class _Dot extends StatelessWidget {
   const _Dot({required this.state});
 
   final _StepState state;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     switch (state) {

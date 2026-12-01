@@ -1,3 +1,6 @@
+// 검색 화면의 공통 위젯을 모은 파일이다.
+// This file collects the shared search widgets.
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -9,7 +12,7 @@ import '../search_session.dart';
 import 'evidence_sheet.dart';
 import 'related_people.dart';
 
-// 둥근 입력창과 오른쪽 파란 검색 버튼
+// 검색 입력창과 버튼
 class SearchInput extends StatelessWidget {
   const SearchInput({super.key, required this.controller, required this.onSubmit, this.autofocus = false, this.focused = true});
 
@@ -18,6 +21,7 @@ class SearchInput extends StatelessWidget {
   final bool autofocus;
   final bool focused;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -62,12 +66,13 @@ class SearchInput extends StatelessWidget {
   }
 }
 
-// 최근 검색어 목록 (누르면 그 검색어로 검색, ✕는 하나 지우기, 전체 삭제)
+// 최근 검색어 목록
 class RecentList extends StatelessWidget {
   const RecentList({super.key, required this.onPick});
 
   final ValueChanged<String> onPick;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final recent = context.watch<RecentSearches>();
@@ -111,25 +116,25 @@ class RecentList extends StatelessWidget {
   }
 }
 
-// 검색 상태(검색 중 / 결과 / 없음 / 오류)에 맞는 본문 (idle일 때는 아무것도 그리지 않는다)
+// 검색 상태에 맞는 본문
 class SearchBody extends StatelessWidget {
   const SearchBody({super.key, required this.session, this.onCancel, this.footer, this.showPeople = false});
 
   final SearchSession session;
   final VoidCallback? onCancel;
-  // 결과 카드 아래에 붙일 위젯 (플로팅 패널의 '자세히 검색하기' 버튼)
+  // 결과 아래에 붙일 위젯
   final Widget? footer;
-  // 결과 아래에 근거 대화에 나온 '관련 인물'을 보여 줄지 (검색 페이지에서만 켠다)
+  // 관련 인물 표시 여부, 검색 화면에서만 사용
   final bool showPeople;
 
-  // 검색 중·결과 없음·오류는 패널 폭 가운데로, 결과 카드는 왼쪽 정렬 그대로 둔다
+  // 상태 안내는 가운데, 결과는 왼쪽 정렬
   @override
   Widget build(BuildContext context) {
     final content = _content(context);
     return session.phase == SearchPhase.done ? content : Align(alignment: Alignment.topCenter, child: content);
   }
 
-  // 검색 상태(검색 중 / 결과 / 없음 / 오류)에 맞는 본문을 만든다
+  // 상태별 본문 생성
   Widget _content(BuildContext context) {
     switch (session.phase) {
       case SearchPhase.idle:
@@ -196,12 +201,13 @@ class SearchBody extends StatelessWidget {
   }
 }
 
-// 답변 한 건: 대화방 · 날짜, 요약, 내용, 근거 대화 보기
+// 답변 카드
 class _AnswerCard extends StatelessWidget {
   const _AnswerCard({required this.item});
 
   final SearchItem item;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final src = item.source;

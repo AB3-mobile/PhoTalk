@@ -1,3 +1,6 @@
+// 분석 기간을 고르는 슬라이더 카드를 담당하는 파일이다.
+// This file handles the slider card for choosing the analysis period.
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -7,7 +10,7 @@ import '../../../core/app_text.dart';
 import '../people_format.dart';
 import 'people_style.dart';
 
-// 아래에 고정되는 "분석 기간" 카드: 시작과 끝을 월 단위로 고르는 범위 슬라이더
+// 분석 기간 카드
 class PeriodCard extends StatefulWidget {
   const PeriodCard({
     super.key,
@@ -18,15 +21,14 @@ class PeriodCard extends StatefulWidget {
     required this.onChanged,
   });
 
-  // 고를 수 있는 가장 이른/늦은 날짜
   final DateTime first;
   final DateTime last;
-  // 지금 선택된 기간
   final DateTime start;
   final DateTime end;
-  // 손가락을 뗄 때 새 기간을 알려 준다
+  // 손을 뗄 때 새 기간 전달
   final void Function(DateTime start, DateTime end) onChanged;
 
+  // 상태 객체 생성
   @override
   State<PeriodCard> createState() => _PeriodCardState();
 }
@@ -35,34 +37,39 @@ class _PeriodCardState extends State<PeriodCard> {
   late RangeValues _values;
   bool _dragging = false;
 
-  // first가 속한 달부터 last가 속한 달까지의 달 수
+  // 전체 달 수
   int get _months => math.max(1, (widget.last.year - widget.first.year) * 12 + widget.last.month - widget.first.month + 1);
 
+  // 날짜를 달 번호로 변환
   int _index(DateTime d) {
     final i = (d.year - widget.first.year) * 12 + d.month - widget.first.month;
     return math.min(math.max(i, 0), _months - 1);
   }
 
-  // 달 번호 → 그 달 첫날 (맨 처음 달은 실제 첫 대화 날짜)
+  // 달의 시작일, 첫 달은 첫 대화 날짜
   DateTime _startOf(int i) => i <= 0 ? widget.first : DateTime(widget.first.year, widget.first.month + i, 1);
 
-  // 달 번호 → 그 달 마지막 날 (맨 마지막 달은 실제 마지막 대화 날짜)
+  // 달의 마지막일, 끝 달은 마지막 대화 날짜
   DateTime _endOf(int i) => i >= _months - 1 ? widget.last : DateTime(widget.first.year, widget.first.month + i + 1, 0);
 
+  // 현재 기간의 슬라이더 값
   RangeValues _fromWidget() => RangeValues(_index(widget.start).toDouble(), _index(widget.end).toDouble());
 
+  // 초기값 설정
   @override
   void initState() {
     super.initState();
     _values = _fromWidget();
   }
 
+  // 외부 기간 변경 반영
   @override
   void didUpdateWidget(covariant PeriodCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!_dragging) _values = _fromWidget();
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final n = _months;
@@ -120,8 +127,9 @@ class _PeriodCardState extends State<PeriodCard> {
     );
   }
 
-  // 대화가 한 달 안에만 있으면 고를 구간이 없어서, 양 끝에 손잡이가 있는 줄만 보여 준다
+  // 한 달뿐이면 고정 줄 표시
   Widget _staticTrack() {
+    // 손잡이 모양
     Widget ring() => Container(
           width: 26,
           height: 26,
@@ -150,7 +158,7 @@ class _PeriodCardState extends State<PeriodCard> {
     );
   }
 
-  // 슬라이더 아래에 6개월(범위가 아주 길면 12개월)마다 달 이름을 붙인다
+  // 슬라이더 아래 달 이름
   Widget _labels(int n) {
     final step = n > 60 ? 12 : 6;
     final ticks = <int>[for (var i = step; i < n; i += step) i];
@@ -182,13 +190,15 @@ class _PeriodCardState extends State<PeriodCard> {
   }
 }
 
-// 흰 원에 파란 테두리가 있는 슬라이더 손잡이
+// 슬라이더 손잡이
 class _RingThumb extends RangeSliderThumbShape {
   const _RingThumb();
 
+  // 손잡이 크기
   @override
   Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(26, 26);
 
+  // 손잡이 그리기
   @override
   void paint(
     PaintingContext context,

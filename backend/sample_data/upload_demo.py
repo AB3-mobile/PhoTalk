@@ -1,17 +1,19 @@
-"""샘플 대화(demo_chat.txt)를 실행 중인 서버에 업로드하고 인덱싱이 끝날 때까지 기다린다.
+# 샘플 대화를 서버에 올려 인덱싱을 시작하는 파일이다.
+# This file uploads the sample chat and starts indexing.
 
-사용: python sample_data/upload_demo.py   (서버: python src/app.py 가 켜져 있어야 함)
-"""
+# 실행: python sample_data/upload_demo.py [append 또는 rewrite]
+# 서버를 먼저 켜야 함
 import json
 import sys
 import time
 import urllib.request
 from pathlib import Path
 
-BASE = "http://localhost"  # app.py가 80번 포트로 뜬다. 다르게 바꿨다면 여기를 수정
+BASE = "http://localhost"  # 서버 주소
 text = (Path(__file__).parent / "demo_chat.txt").read_text(encoding="utf-8")
 
 
+# 서버 API 호출
 def call(path, body=None):
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(BASE + path, data=data, headers={"Content-Type": "application/json"})
@@ -19,7 +21,8 @@ def call(path, body=None):
         return json.loads(r.read())
 
 
-res = call("/message-upload", {"content": text, "room_name": "데모 동아리방", "filename": "demo_chat.txt"})
+mode = sys.argv[1] if len(sys.argv) > 1 else "append"  # 기본값 append
+res = call("/message-upload", {"content": text, "room_name": "데모 동아리방", "filename": "demo_chat.txt", "sync_mode": mode})
 print("업로드 시작:", res)
 job = res["jobId"]
 while True:

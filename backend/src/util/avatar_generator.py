@@ -1,6 +1,5 @@
-# 인물 이름·관계 힌트·회사 도메인 등을 바탕으로 이미지 생성 API(또는 회사 로고)를 호출해 인물/본인/채팅방 참여자 아바타를 생성하고 person_avatars.json 캐시에 저장한다.
-
-# Generates avatars for people, the user, and chatroom participants by calling an image generation API (or fetching company logos) based on names, relationship hints, and company domains, caching the results in person_avatars.json.
+# 채팅방 참여자의 아바타 이미지를 생성하는 파일이다.
+# This file generates avatar images for chatroom participants.
 
 import os
 import base64
@@ -15,41 +14,37 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dotenv import load_dotenv
 from openai import OpenAI
 from PIL import Image, ImageChops
-# [메일 제거]
-# from util.database.db_reader import get_person_descriptions, get_all_persons
 from util.database.chatroom_reader import get_chatroom_people
 
 load_dotenv("src/parquet/.env")
 
-# text_client: 성별/기업 판별, 관계 힌트 번역 등 텍스트 판단(SUB_TASK_CHAT_MODEL)
+# 텍스트 판단용 LLM
 text_client = OpenAI(
     api_key=os.getenv("LLM_API_KEY"),
 )
-client = text_client  # 하위 호환용 별칭(아래 텍스트 판별 호출부에서 계속 사용)
+client = text_client
 
-# 아바타 이미지 생성 모델(OpenAI 이미지 API)
+# 이미지 생성 모델
 IMAGE_MODEL = os.getenv("IMAGE_MODEL", "gpt-image-2.5-flare")
 IMAGE_QUALITY = os.getenv("IMAGE_QUALITY", "low")
 
 _map_lock = threading.Lock()
 
-# (email, user_id) 단위로 "지금 생성 중"임을 표시해서, 이미 진행 중인 요청이
-# 있으면 새 요청은 그 결과를 기다리지 않고 그냥 건너뛴다 
+# 진행 중인 요청은 중복 생성 방지
 _in_progress_lock = threading.Lock()
-_in_progress = set()  # {(user_id, email)}
+_in_progress = set()
 
-# 본인 아바타(generate_self_avatar)는 호출자가 URL을 바로 반환받아야 하므로, 
-# 이미 진행 중인 요청이 끝날 때까지 기다렸다가 그 결과를 같이 반환한다 
-_self_avatar_events = {}  # (user_id, key) -> threading.Event
+# 본인 아바타는 진행 중인 요청의 완료 대기
+_self_avatar_events = {}
 _self_avatar_events_lock = threading.Lock()
 
 
-# 이메일을 md5 해시한 <hash>.png 파일명을 반환한다
+# 이메일 해시 파일명
 def _avatar_filename(email: str) -> str:
     return hashlib.md5(email.strip().lower().encode("utf-8")).hexdigest() + ".png"
 
 
-# person_avatars.json(이메일→아바타 URL 맵)을 읽어 dict로 반환한다 (없으면 빈 dict)
+# 아바타 주소 목록 읽기
 def _load_avatar_map(paths) -> dict:
     if not os.path.exists(paths.MAIL_AVATARS_PATH):
         return {}
@@ -57,7 +52,7 @@ def _load_avatar_map(paths) -> dict:
         return json.load(f)
 
 
-# 아바타 URL이 가리키는 실제 png 파일이 존재하는지 확인한다 (유실된 캐시 항목 걸러내기용)
+# 이미지 파일 존재 확인
 def _avatar_url_file_exists(paths, url: str) -> bool:
     if not url:
         return False
@@ -67,19 +62,19 @@ def _avatar_url_file_exists(paths, url: str) -> bool:
     return os.path.exists(os.path.join(paths.AVATAR_IMAGES_DIR, filename))
 
 
-# 이메일→아바타 URL 맵을 person_avatars.json에 저장한다
+# 아바타 주소 목록 저장
 def _save_avatar_map(paths, avatar_map: dict):
     os.makedirs(paths.MAIL_STATICS_PATH, exist_ok=True)
     with open(paths.MAIL_AVATARS_PATH, "w", encoding="utf-8") as f:
         json.dump(avatar_map, f, ensure_ascii=False, indent=2)
 
 
-# 참여자 ID를 md5 해시한 <hash>.png 파일명을 반환한다
+# 참여자 ID 해시 파일명
 def _chatroom_avatar_filename(participant_id: str) -> str:
     return hashlib.md5(participant_id.strip().encode("utf-8")).hexdigest() + ".png"
 
 
-# 채팅방 참여자→아바타 URL 맵(chatroom_people_avatars.json)을 읽어 dict로 반환한다
+# 참여자 아바타 목록 읽기
 def _load_chatroom_avatar_map(paths) -> dict:
     if not os.path.exists(paths.MESSAGE_AVATARS_PATH):
         return {}
@@ -87,14 +82,14 @@ def _load_chatroom_avatar_map(paths) -> dict:
         return json.load(f)
 
 
-# 채팅방 참여자→아바타 URL 맵을 chatroom_people_avatars.json에 저장한다
+# 참여자 아바타 목록 저장
 def _save_chatroom_avatar_map(paths, avatar_map: dict):
     os.makedirs(paths.MAIL_STATICS_PATH, exist_ok=True)
     with open(paths.MESSAGE_AVATARS_PATH, "w", encoding="utf-8") as f:
         json.dump(avatar_map, f, ensure_ascii=False, indent=2)
 
 
-# person.description에서 '관계' 줄만 추출해 아바타 스타일 힌트로 쓴다
+# 설명에서 관계 줄 추출
 def _extract_relationship_hint(description: str) -> str:
     if not description:
         return ""
@@ -102,7 +97,7 @@ def _extract_relationship_hint(description: str) -> str:
     return m.group(1).strip() if m else ""
 
 
-# chatroom_people.description에서 '말투' 줄만 추출해 아바타 스타일 힌트로 쓴다
+# 설명에서 말투 줄 추출
 def _extract_tone_hint(description: str) -> str:
     if not description:
         return ""
@@ -110,8 +105,7 @@ def _extract_tone_hint(description: str) -> str:
     return m.group(1).strip() if m else ""
 
 
-# 사람마다 시각적으로 뚜렷이 구분되도록, 이메일 해시로 결정적으로 고르는 속성 풀.
-# (같은 이메일 → 항상 같은 조합, 다른 이메일 → 대부분 다른 조합)
+# 해시로 고르는 외형 속성 목록
 _BG_COLORS = [
     ("warm coral pink", "#F4B8B8"), ("sky blue", "#AEDFF7"), ("sage green", "#BFE3C8"),
     ("soft lavender", "#D8C6F0"), ("warm sand", "#F4D9A6"), ("seafoam teal", "#A8E0D8"),
@@ -131,13 +125,13 @@ _CLOTHING_COLORS = [
 ]
 
 
-# "#RRGGBB" hex 색상을 (r, g, b) 정수 튜플로 변환한다
+# HEX 색상을 RGB로 변환
 def _hex_to_rgb(hex_color: str) -> tuple:
     h = hex_color.lstrip("#")
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 
-# seed 문자열 해시로 배경색·머리·액세서리·옷 색을 결정적으로 골라 dict로 반환한다
+# 같은 사람은 같은 외형이 되도록 선택
 def _pick_style_attributes(seed_key: str) -> dict:
     n = int(hashlib.md5((seed_key or "").strip().lower().encode("utf-8")).hexdigest(), 16)
     bg_name, bg_hex = _BG_COLORS[n % len(_BG_COLORS)]
@@ -152,7 +146,7 @@ def _pick_style_attributes(seed_key: str) -> dict:
     }
 
 
-# 이름을 LLM에 넘겨 통상적으로 인지되는 성별을 'female'/'male'/'unknown'으로 판별한다
+# LLM으로 이름의 성별 추정
 def _infer_gender_presentation(name: str) -> str:
     try:
         result = client.chat.completions.create(
@@ -178,7 +172,7 @@ def _infer_gender_presentation(name: str) -> str:
     return "unknown"
 
 
-# 초대형 브랜드는 LLM 판별이 흔들릴 수 있어(도메인이 발송대행사인 경우 등) 확정 매핑을 우선 사용한다.
+# 유명 브랜드는 도메인 고정
 _KNOWN_BRAND_DOMAINS = {
     "instagram": "instagram.com", "pinterest": "pinterest.com", "google": "google.com",
     "google play": "google.com", "mcafee": "mcafee.com", "twitter": "x.com", "x": "x.com",
@@ -195,7 +189,7 @@ _KNOWN_BRAND_DOMAINS = {
 }
 
 
-# 표시 이름/도메인으로 발신자가 기업/서비스 자동발송 계정인지 판별해 공식 도메인을 반환한다 (개인/불확실이면 None)
+# 기업 자동발송 계정 판별
 def _classify_sender(name: str, domain: str) -> str | None:
     known = _KNOWN_BRAND_DOMAINS.get((name or "").strip().lower())
     if known:
@@ -230,32 +224,31 @@ def _classify_sender(name: str, domain: str) -> str | None:
         return None
 
 
-# 로고에서 실제로 눈에 보이는 도형 픽셀만 흰색으로 표시하는 "L" 모드 마스크를 만든다 (옅은 알파/안티에일리어싱 제외)
+# 로고의 도형 영역 마스크 생성
 def _logo_content_mask(logo: Image.Image) -> Image.Image:
     alpha = logo.split()[-1]
-    if alpha.getextrema()[0] < 250:  # 투명 배경이 있는 이미지 → 알파 기준
+    if alpha.getextrema()[0] < 250:  # 투명 배경은 알파 기준
         return alpha.point(lambda a: 255 if a >= 32 else 0)
-    # 불투명(흰 배경) 이미지 → 흰색과 뚜렷이 다른 영역 기준
     rgb = logo.convert("RGB")
     diff = ImageChops.difference(rgb, Image.new("RGB", rgb.size, (255, 255, 255))).convert("L")
     return diff.point(lambda d: 255 if d >= 24 else 0)
 
 
-# 로고를 실제 도형 경계까지 크롭하고 (크롭된 로고, 내용 마스크)를 반환한다
+# 로고 여백 제거
 def _trim_logo_padding(logo: Image.Image) -> tuple[Image.Image, Image.Image] | tuple[None, None]:
     w, h = logo.size
     mask = _logo_content_mask(logo)
     bbox = mask.getbbox()
     if not bbox:
         return logo, mask
-    # 과도한 크롭으로 로고 윤곽이 뭉개지는 것을 방지한다
+    # 과도한 잘림 방지
     pad = max(1, round(max(w, h) * 0.01))
     left, top, right, bottom = bbox
     bbox = (max(0, left - pad), max(0, top - pad), min(w, right + pad), min(h, bottom + pad))
     return logo.crop(bbox), mask.crop(bbox)
 
 
-# 로고가 배경 없는 얇은 단색 마크면 그 마크 색을 배지 배경색으로 뽑아 반환한다 (이미 배지형/다색이면 None)
+# 단색 로고의 배경색 추출
 def _logo_badge_color(logo: Image.Image, mask: Image.Image) -> tuple[int, int, int] | None:
     rgb = logo.convert("RGB")
     pixels = list(rgb.getdata())
@@ -266,14 +259,14 @@ def _logo_badge_color(logo: Image.Image, mask: Image.Image) -> tuple[int, int, i
 
     fill_ratio = len(content) / (logo.width * logo.height)
     if fill_ratio >= 0.68:
-        # 이미 도형 자체가 원/사각형을 꽉 채운 배지 형태 → 그대로 사용
+        # 이미 배지 형태면 그대로 사용
         return None
 
-    # 색 다양성 검사: 양자화한 색상 버킷 중 하나가 압도적 비중이면 "단색 마크"로 본다.
+    # 한 색이 대부분이면 단색 로고
     buckets = Counter((r // 32, g // 32, b // 32) for r, g, b in content)
     top_bucket, top_count = buckets.most_common(1)[0]
     if top_count / len(content) < 0.75:
-        # Instagram/Google처럼 여러 색이 섞인 다색 로고 → 재색칠하지 않고 그대로 사용
+        # 다색 로고는 그대로 사용
         return None
 
     top_pixels = [
@@ -286,7 +279,7 @@ def _logo_badge_color(logo: Image.Image, mask: Image.Image) -> tuple[int, int, i
     return (r, g, b)
 
 
-# 로고를 정사각형 캔버스에 여백 없이 꽉 채운 PNG 바이트를 반환한다 (얇은 단색 마크는 배지 스타일로 재색칠)
+# 로고를 정사각형에 맞춤
 def _pad_logo_square(image_bytes: bytes, canvas_size: int = 512) -> bytes:
     logo = Image.open(io.BytesIO(image_bytes)).convert("RGBA")
     logo, mask = _trim_logo_padding(logo)
@@ -300,8 +293,7 @@ def _pad_logo_square(image_bytes: bytes, canvas_size: int = 512) -> bytes:
     else:
         bg_rgba = (255, 255, 255, 255)
 
-    # cover(꽉 채우기): 짧은 변을 캔버스 크기에 맞춰 확대해 여백 없이 채운다.
-    # 파비콘처럼 아주 작은 원본을 큰 배율로 늘리면 뭉개져 보이므로 배율 자체에 상한을 둔다.
+    # 작은 이미지가 뭉개지지 않도록 확대 배율 제한
     scale = min(max(canvas_size / logo.width, canvas_size / logo.height), 6.0)
     new_size = (max(1, round(logo.width * scale)), max(1, round(logo.height * scale)))
     logo = logo.resize(new_size, Image.LANCZOS)
@@ -315,8 +307,7 @@ def _pad_logo_square(image_bytes: bytes, canvas_size: int = 512) -> bytes:
 
 _BRAND_LOGOS_DIR = os.path.join(os.path.dirname(__file__), "brand_logos")
 
-# Clearbit/파비콘이 화질이 낮거나 배지 형태가 아닌 로고를 주는 브랜드는
-# 직접 준비한 원본 이미지를 우선 사용한다.
+# 화질이 낮은 브랜드는 준비한 이미지 사용
 _HARDCODED_LOGO_FILES = {
     "pinterest.com": "pinterest.png",
     "mcafee.com": "mcafee.png",
@@ -324,7 +315,7 @@ _HARDCODED_LOGO_FILES = {
 }
 
 
-# 직접 준비한 로고 이미지를 재색칠·cover 크롭 없이 여백만 다듬어 캔버스 안에 contain 배치한 PNG 바이트를 반환한다
+# 준비한 로고를 여백만 두고 배치
 def _place_hardcoded_logo(image_bytes: bytes, canvas_size: int = 512) -> bytes:
     logo = Image.open(io.BytesIO(image_bytes)).convert("RGBA")
     logo, _ = _trim_logo_padding(logo)
@@ -340,7 +331,7 @@ def _place_hardcoded_logo(image_bytes: bytes, canvas_size: int = 512) -> bytes:
     return out.getvalue()
 
 
-# 하드코딩 파일 또는 공개 로고 서비스(Clearbit/파비콘)에서 기업 로고를 가져와 정사각형 PNG로 반환한다 (실패 시 None)
+# 기업 로고 가져오기, 실패 시 None
 def _fetch_company_logo(domain: str) -> bytes | None:
     hardcoded = _HARDCODED_LOGO_FILES.get(domain)
     if hardcoded:
@@ -362,7 +353,7 @@ def _fetch_company_logo(domain: str) -> bytes | None:
     return None
 
 
-# 한국어 관계 힌트를 짧은 영어 한 문장으로 LLM 번역한다 (이미지 프롬프트용, 실패 시 빈 문자열)
+# 관계 힌트를 영어로 번역
 def _translate_hint_to_english(hint: str) -> str:
     try:
         result = text_client.chat.completions.create(
@@ -382,7 +373,7 @@ def _translate_hint_to_english(hint: str) -> str:
         return ""
 
 
-# 이름·관계 힌트·seed로 통일된 스타일의 아바타 이미지 생성 프롬프트 문자열을 만든다
+# 아바타 생성 프롬프트 작성
 def _build_avatar_prompt(name: str, relationship_hint: str = "", seed_key: str = "") -> str:
     context_block = ""
     if relationship_hint:
@@ -432,18 +423,14 @@ A single friendly portrait of one person whose given name is "{name}". {gender_l
 - No border, no frame, no outline, no card edge of any kind around the outer edge of the canvas — the background color must reach all four edges directly.""".strip()
 
 
-# 투명 배경 PNG에서 인물 영역(알파)만 추출해 완전히 새 단색 배경 위에 확대 배치한 PNG 바이트를 반환한다
+# 인물만 잘라 단색 배경에 배치
 def _normalize_composition(image_bytes: bytes, bg_rgb: tuple, min_top: float = 0.02, min_side: float = 0.03) -> bytes:
     rgba = Image.open(io.BytesIO(image_bytes)).convert("RGBA")
     subject = rgba.convert("RGB")
     orig_w, orig_h = subject.size
     alpha = rgba.split()[-1]
 
-    # 사진이 아니라 윤곽선이 뚜렷한 평면 일러스트라서 부드러운 반투명 경계가 필요 없다 —
-    # 오히려 옷/어깨 같은 큰 단색 영역이 애매한 알파로 남으면 배경색과 섞여 흐릿한
-    # "유령" 자국이 생긴다. 그래서 이진화해서 사람 영역은 완전 불투명, 나머지는 완전
-    # 투명으로 딱 잘라낸다 — 가장자리에 원본 배경색이 섞인 반투명 픽셀도 이 과정에서
-    # 함께 제거되므로 색 스필(색 번짐) 문제가 생기지 않는다.
+    # 가장자리 번짐 방지를 위해 알파 이진화
     alpha = alpha.point(lambda p: 255 if p > 80 else 0)
 
     r, g, b = subject.split()
@@ -453,7 +440,7 @@ def _normalize_composition(image_bytes: bytes, bg_rgb: tuple, min_top: float = 0
     canvas = Image.new("RGBA", (orig_w, orig_h), bg_rgb + (255,))
 
     if not bbox:
-        # 알파가 전부 비어있으면 원본을 그대로 반환한다 (사람 영역을 못 찾았으므로 억지로 자르지 않는다).
+        # 인물을 못 찾으면 원본 반환
         return image_bytes
 
     left, top, right, bottom = bbox
@@ -478,7 +465,7 @@ def _normalize_composition(image_bytes: bytes, bg_rgb: tuple, min_top: float = 0
     return out.getvalue()
 
 
-# OpenAI 이미지 API로 투명 배경 아바타를 생성하고, 단색 배경 위에 재구성한 PNG 바이트를 반환한다
+# 아바타 이미지 생성
 def generate_avatar_image_bytes(name: str, relationship_hint: str = "", seed_key: str = "") -> bytes:
     attrs = _pick_style_attributes(seed_key or name)
     prompt = _build_avatar_prompt(name, relationship_hint, seed_key)
@@ -494,25 +481,10 @@ def generate_avatar_image_bytes(name: str, relationship_hint: str = "", seed_key
     return _normalize_composition(raw_bytes, attrs["bg_rgb"])
 
 
-# person.description에서 이메일별 '관계' 한 줄을 뽑아 {이메일: 힌트} dict로 반환한다
-# [메일 제거]
-# def _load_relationship_hints(user_id: str) -> dict:
-#     hints = {}
-#     try:
-#         for row in get_person_descriptions(user_id):
-#             email = (row.get("person_account_id") or "").strip().lower()
-#             hint = _extract_relationship_hint(row.get("description") or "")
-#             if email and hint:
-#                 hints[email] = hint
-#     except Exception as e:
-#         print(f"[AVATAR] 관계 설명 조회 실패 (스타일 힌트 없이 진행): {e}")
-#     return hints
-
-
 _SELF_AVATAR_KEY = "__self__"
 
 
-# 로그인한 사용자 본인 아바타를 없으면 한 번 생성·캐시하고 URL을 반환한다 (고정 키 __self__로 캐시, 동시 요청은 대기)
+# 본인 아바타를 한 번만 생성
 def generate_self_avatar(paths, name: str) -> str:
     avatar_map = _load_avatar_map(paths)
     cached = avatar_map.get(_SELF_AVATAR_KEY)
@@ -528,7 +500,7 @@ def generate_self_avatar(paths, name: str) -> str:
             _self_avatar_events[lock_key] = event
 
     if not is_owner:
-        # 다른 요청이 이미 생성 중 — 새로 이미지를 생성하지 않고 그 결과가 끝나길 기다린다.
+        # 다른 요청이 생성 중이면 결과 대기
         event.wait(timeout=240)
         return _load_avatar_map(paths).get(_SELF_AVATAR_KEY) or cached
 
@@ -551,93 +523,14 @@ def generate_self_avatar(paths, name: str) -> str:
         event.set()
 
 
-# 아직 캐시 없는 연락처만 아바타(기업은 로고, 개인은 일러스트)를 생성하고 {이메일: URL} 매핑을 반환한다
-# [메일 제거]
-# def generate_person_avatars_batch(paths, people: list) -> dict:
-#     os.makedirs(paths.AVATAR_IMAGES_DIR, exist_ok=True)
-#     avatar_map = _load_avatar_map(paths)
-#
-#     targets = []
-#     seen = set()
-#     for p in people:
-#         email = (p.get("email") or "").strip().lower()
-#         name = (p.get("name") or "").strip()
-#         if not email or not name or email in seen:
-#             continue
-#         seen.add(email)
-#         if not _avatar_url_file_exists(paths, avatar_map.get(email)):
-#             key = (paths.USER_ID, email)
-#             with _in_progress_lock:
-#                 if key in _in_progress:
-#                     # 다른 요청이 이 이메일을 이미 생성 중 — 중복으로 또 시작하지 않는다.
-#                     # (그 요청이 끝나면 캐시가 채워지므로 다음 새로고침/배치에서 히트된다.)
-#                     continue
-#                 _in_progress.add(key)
-#             domain = email.split("@", 1)[1] if "@" in email else ""
-#             targets.append((email, name, domain))
-#
-#     relationship_hints = _load_relationship_hints(paths.USER_ID) if targets else {}
-#
-#     # 연락처 한 명의 아바타(로고 또는 일러스트)를 생성해 파일 저장하고 캐시에 병합한다
-#     def _generate_one(email, name, domain):
-#         try:
-#             brand_domain = _classify_sender(name, domain)
-#             image_bytes = _fetch_company_logo(brand_domain) if brand_domain else None
-#             is_logo = image_bytes is not None
-#             if image_bytes is None:
-#                 image_bytes = generate_avatar_image_bytes(name, relationship_hints.get(email, ""), email)
-#
-#             filename = _avatar_filename(email)
-#             filepath = os.path.join(paths.AVATAR_IMAGES_DIR, filename)
-#             with open(filepath, "wb") as f:
-#                 f.write(image_bytes)
-#             url = f"/person-avatar-image/{paths.USER_ID}/{filename}"
-#             with _map_lock:
-#                 # 저장 직전에 파일을 다시 읽어 병합한다. 요청 시작 시점 스냅샷(avatar_map)을
-#                 # 그대로 덮어쓰면, 동시에 들어온 다른 /generate-person-avatars 요청이 그 사이
-#                 # 새로 추가한 항목을 지워버려 "생성 완료" 로그는 찍히는데 person_avatars.json엔
-#                 # 안 남는(→ 화면에 안 뜨고 다음 로드 때 또 재생성되는) 문제가 생긴다.
-#                 latest = _load_avatar_map(paths)
-#                 latest[email] = url
-#                 _save_avatar_map(paths, latest)
-#                 avatar_map[email] = url
-#             print(f"[AVATAR] 생성 완료: {email} ({name}){' [기업 로고]' if is_logo else ''}")
-#             return email, url
-#         except Exception as e:
-#             print(f"[AVATAR] 생성 실패 ({email}): {e}")
-#             return email, None
-#         finally:
-#             with _in_progress_lock:
-#                 _in_progress.discard((paths.USER_ID, email))
-#
-#     if targets:
-#         # 이미지 생성 요청이 몰리지 않도록 동시 실행 수를 1로 제한한다.
-#         with ThreadPoolExecutor(max_workers=1) as executor:
-#             futures = [executor.submit(_generate_one, email, name, domain) for email, name, domain in targets]
-#             for future in as_completed(futures):
-#                 future.result()
-#
-#     return {email: avatar_map[email] for email in seen if email in avatar_map}
 
 
-# 이 계정의 연락처 전체를 조회해 일괄 아바타를 생성한다 (인덱싱 완료 직후 서버 사이드 트리거용)
-# [메일 제거]
-# def generate_all_person_avatars(paths) -> dict:
-#     persons = get_all_persons(paths.USER_ID)
-#     people = [
-#         {"email": p["person_mail_account_id"], "name": p.get("person_name") or ""}
-#         for p in persons
-#         if p.get("person_mail_account_id")
-#     ]
-#     return generate_person_avatars_batch(paths, people)
-
-
-# 채팅방 참여자 아바타 캐시 맵을 그대로 반환한다
+# 저장된 참여자 아바타 반환
 def get_cached_chatroom_people_avatars(paths) -> dict:
     return _load_chatroom_avatar_map(paths)
 
 
-# 이 채팅방 참여자 중 아바타가 없는 사람만 일러스트 아바타를 생성하고 {participant_id: URL} 매핑을 반환한다
+# 아바타 없는 참여자만 생성
 def generate_chatroom_people_avatars_batch(paths) -> dict:
     people = get_chatroom_people(paths.USER_ID)
     if not people:
@@ -658,7 +551,7 @@ def generate_chatroom_people_avatars_batch(paths) -> dict:
             tone_hint = _extract_tone_hint(p.get("description") or "")
             targets.append((participant_id, name, tone_hint))
 
-    # 참여자 한 명의 일러스트 아바타를 생성해 파일 저장하고 캐시에 병합한다
+    # 참여자 한 명의 아바타 생성
     def _generate_one(participant_id, name, tone_hint):
         try:
             image_bytes = generate_avatar_image_bytes(name, tone_hint, participant_id)

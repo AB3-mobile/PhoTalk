@@ -1,20 +1,16 @@
--- =====================================================================
--- PhoTalk 메신저 + 사진 스키마 (MySQL 8.0)
--- DB: PhoTalk_db
---
--- - 모든 CREATE는 IF NOT EXISTS → 이미 있는 테이블은 건너뜀
---   (기존 테이블 구조를 바꾸려면 아래 DROP 구간 주석을 풀고 실행)
--- - 문자셋·정렬규칙은 DB 기본값을 따름 (FK로 연결된 문자열 컬럼끼리
---   정렬규칙이 다르면 FK 생성 오류가 나기 때문)
--- =====================================================================
+-- 메신저와 사진 데이터의 MySQL 테이블을 만드는 파일이다.
+-- This file creates the MySQL tables for messenger and photo data.
+
+-- 이미 있는 테이블은 건너뜀, 구조 변경은 초기화 후 실행
+-- 문자셋은 DB 기본값 사용, FK 컬럼의 정렬규칙이 다르면 오류 발생
+
+-- DB 생성
 CREATE DATABASE IF NOT EXISTS PhoTalk_db
   DEFAULT CHARACTER SET utf8mb4;
 USE PhoTalk_db;
 
--- ---------------------------------------------------------------------
--- (선택) 기존 메신저/사진 테이블 초기화 — 데이터가 모두 삭제됨!
--- 자식 테이블부터 지워야 FK 오류가 나지 않음
--- ---------------------------------------------------------------------
+-- 선택: 메신저, 사진 테이블 초기화, 데이터 전부 삭제 발생
+-- 자식 테이블부터 삭제해야 FK 오류 없음
 -- SET FOREIGN_KEY_CHECKS = 0;
 -- DROP TABLE IF EXISTS photo_face, photo_data, photo,
 --   message_keyword, participant, message_block,
@@ -22,14 +18,13 @@ USE PhoTalk_db;
 --   message_summarize, message_mood, known_person, chatroom;
 -- SET FOREIGN_KEY_CHECKS = 1;
 
--- =====================================================================
--- 1. 사용자 / 질의
--- =====================================================================
+-- 사용자
 CREATE TABLE IF NOT EXISTS `user` (
   `user_id`  CHAR(36) NOT NULL,
   CONSTRAINT `PK_USER` PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB;
 
+-- 질의 기록
 CREATE TABLE IF NOT EXISTS `query` (
   `query_id`       CHAR(36)       NOT NULL,
   `user_id`        CHAR(36)       NOT NULL,
@@ -49,9 +44,7 @@ CREATE TABLE IF NOT EXISTS `query` (
     ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- =====================================================================
--- 2. 채팅방 (인덱싱 단위)
--- =====================================================================
+-- 인덱싱한 채팅방
 CREATE TABLE IF NOT EXISTS `chatroom` (
   `chatroom_id`       CHAR(40)       NOT NULL,
   `index_date`        DATETIME       NOT NULL,
@@ -77,9 +70,7 @@ CREATE TABLE IF NOT EXISTS `chatroom` (
     ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- =====================================================================
--- 3. 인물 마스터 (채팅방·인덱싱과 무관한 고정 인물)
--- =====================================================================
+-- 채팅방과 무관한 인물 정보
 CREATE TABLE IF NOT EXISTS `known_person` (
   `person_id`     CHAR(36)     NOT NULL,
   `user_id`       CHAR(36)     NOT NULL,
@@ -92,9 +83,7 @@ CREATE TABLE IF NOT EXISTS `known_person` (
     ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- =====================================================================
--- 4. 채팅방 하위 테이블
--- =====================================================================
+-- 채팅방 참여자
 CREATE TABLE IF NOT EXISTS `chatroom_people` (
   `chatroom_people_id`    VARCHAR(255) NOT NULL,
   `chatroom_id`           CHAR(40)     NOT NULL,
@@ -104,7 +93,7 @@ CREATE TABLE IF NOT EXISTS `chatroom_people` (
   `message_count`         INT          NULL,
   `description`           TEXT         NULL,
   `short_bio`             TEXT         NULL,
-  `person_id`             CHAR(36)     NULL,   -- known_person 연결 (미연결이면 NULL)
+  `person_id`             CHAR(36)     NULL,  -- 인물 정보 연결, 미연결이면 NULL
   CONSTRAINT `PK_CHATROOM_PEOPLE`
     PRIMARY KEY (`chatroom_people_id`, `chatroom_id`, `index_date`, `user_id`),
   CONSTRAINT `FK_chatroom_TO_chatroom_people`
@@ -116,6 +105,7 @@ CREATE TABLE IF NOT EXISTS `chatroom_people` (
     ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
+-- 참여자 사이 관계
 CREATE TABLE IF NOT EXISTS `chatroom_relationship` (
   `person_a`        VARCHAR(255) NOT NULL,
   `chatroom_id`     CHAR(40)     NOT NULL,
@@ -136,6 +126,7 @@ CREATE TABLE IF NOT EXISTS `chatroom_relationship` (
     ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- 날짜별 대화 블록
 CREATE TABLE IF NOT EXISTS `message_block` (
   `block_id`           VARCHAR(255) NOT NULL,
   `chatroom_id`        CHAR(40)     NOT NULL,
@@ -156,6 +147,7 @@ CREATE TABLE IF NOT EXISTS `message_block` (
     ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- 블록별 참여자 발화 수
 CREATE TABLE IF NOT EXISTS `participant` (
   `participant_name`  VARCHAR(255) NOT NULL,
   `block_id`          VARCHAR(255) NOT NULL,
@@ -171,6 +163,7 @@ CREATE TABLE IF NOT EXISTS `participant` (
     ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- 참여자별 키워드 언급 수
 CREATE TABLE IF NOT EXISTS `message_keyword` (
   `keyword_name`      VARCHAR(100) NOT NULL,
   `participant_name`  VARCHAR(255) NOT NULL,
@@ -187,6 +180,7 @@ CREATE TABLE IF NOT EXISTS `message_keyword` (
     ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- 월별, 연별 요약
 CREATE TABLE IF NOT EXISTS `message_summarize` (
   `summarize_unit`      VARCHAR(20) NOT NULL,
   `summary_period`      VARCHAR(20) NOT NULL,
@@ -203,6 +197,7 @@ CREATE TABLE IF NOT EXISTS `message_summarize` (
     ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- 월별, 연별 분위기
 CREATE TABLE IF NOT EXISTS `message_mood` (
   `summary_period`    VARCHAR(20)   NOT NULL,
   `summary_unit`      VARCHAR(20)   NOT NULL,
@@ -219,16 +214,14 @@ CREATE TABLE IF NOT EXISTS `message_mood` (
     ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- =====================================================================
--- 5. 사진 / 얼굴
--- =====================================================================
+-- 업로드한 사진 정보
 CREATE TABLE IF NOT EXISTS `photo` (
   `photo_id`     CHAR(36)    NOT NULL,
   `user_id`      CHAR(36)    NOT NULL,
-  `mime_type`    VARCHAR(50) NOT NULL,           -- image/jpeg, image/png ...
-  `file_size`    INT         NOT NULL,           -- 원본 바이트 크기
-  `file_hash`    CHAR(64)    NOT NULL,           -- SHA-256 (중복 업로드 방지)
-  `taken_at`     DATETIME    NULL,               -- EXIF 촬영일
+  `mime_type`    VARCHAR(50) NOT NULL,
+  `file_size`    INT         NOT NULL,
+  `file_hash`    CHAR(64)    NOT NULL,  -- SHA-256, 중복 업로드 방지
+  `taken_at`     DATETIME    NULL,  -- EXIF 촬영일
   `uploaded_at`  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `status`       ENUM('pending', 'processed', 'failed') NOT NULL DEFAULT 'pending',
   CONSTRAINT `PK_PHOTO` PRIMARY KEY (`photo_id`),
@@ -239,16 +232,18 @@ CREATE TABLE IF NOT EXISTS `photo` (
     ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- 사진 원본과 썸네일
 CREATE TABLE IF NOT EXISTS `photo_data` (
   `photo_id`   CHAR(36)   NOT NULL,
-  `original`   LONGBLOB   NOT NULL,              -- 원본 이미지
-  `thumbnail`  MEDIUMBLOB NULL,                  -- 목록용 썸네일
+  `original`   LONGBLOB   NOT NULL,
+  `thumbnail`  MEDIUMBLOB NULL,
   CONSTRAINT `PK_PHOTO_DATA` PRIMARY KEY (`photo_id`),
   CONSTRAINT `FK_photo_TO_photo_data`
     FOREIGN KEY (`photo_id`) REFERENCES `photo` (`photo_id`)
     ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- 사진에서 찾은 얼굴
 CREATE TABLE IF NOT EXISTS `photo_face` (
   `face_id`       CHAR(36)        NOT NULL,
   `photo_id`      CHAR(36)        NOT NULL,
@@ -256,9 +251,9 @@ CREATE TABLE IF NOT EXISTS `photo_face` (
   `bbox_y`        INT             NULL,
   `bbox_w`        INT             NULL,
   `bbox_h`        INT             NULL,
-  `embedding`     VARBINARY(2048) NOT NULL,      -- 예: 512차원 float32
+  `embedding`     VARBINARY(2048) NOT NULL,  -- 128차원 float32
   `embed_model`   VARCHAR(100)    NOT NULL,
-  `person_id`     CHAR(36)        NULL,          -- 미확인이면 NULL
+  `person_id`     CHAR(36)        NULL,  -- 미확인이면 NULL
   `match_status`  ENUM('unknown', 'auto', 'confirmed', 'rejected') NOT NULL DEFAULT 'unknown',
   `similarity`    DECIMAL(5, 4)   NULL,
   CONSTRAINT `PK_PHOTO_FACE` PRIMARY KEY (`face_id`),

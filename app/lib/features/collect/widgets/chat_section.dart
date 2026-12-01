@@ -1,3 +1,6 @@
+// 가져온 대화방 목록 카드를 담당하는 파일이다.
+// This file handles the card listing the imported chatrooms.
+
 import 'package:flutter/material.dart';
 
 import '../../../core/app_colors.dart';
@@ -6,7 +9,7 @@ import '../collect_data.dart';
 import 'dashed_box.dart';
 import 'section_card.dart';
 
-// TALK 카드: 가져온 대화방 목록과 '+ 대화방 추가' 버튼을 보여준다
+// 대화방 카드
 class ChatSection extends StatelessWidget {
   const ChatSection({
     super.key,
@@ -19,13 +22,11 @@ class ChatSection extends StatelessWidget {
 
   final List<PickedChat> chats;
   final VoidCallback onAdd;
-  // 대화방 한 줄을 눌렀을 때 (몇 번째인지 알려 준다, 없으면 눌러도 반응 없음)
   final void Function(int index)? onTapChat;
-  // 업로드·인덱싱 중일 때 보여줄 문구 (없으면 '+ 대화방 추가' 버튼을 보여준다)
   final String? progressText;
-  // 파일을 끌어서 카드 위에 올려 둔 상태인지 (true면 강조 표시)
   final bool dragging;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return SectionCard(
@@ -66,13 +67,14 @@ class ChatSection extends StatelessWidget {
   }
 }
 
-// 가져온 대화방 한 줄 (이름, 참여자 수, 메시지 수, 화살표)
+// 대화방 한 줄
 class _ChatRow extends StatelessWidget {
   const _ChatRow({required this.chat, this.onTap});
 
   final PickedChat chat;
   final VoidCallback? onTap;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Material(
@@ -82,7 +84,7 @@ class _ChatRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Container(
-      // 높이는 56 이상, 이름이 길어 줄이 늘어나면 내용에 맞춰 커진다
+      // 이름이 길면 높이 확장
       constraints: const BoxConstraints(minHeight: 56),
       alignment: Alignment.centerLeft,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),

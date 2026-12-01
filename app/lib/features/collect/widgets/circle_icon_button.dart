@@ -1,6 +1,9 @@
+// 둥근 아이콘 버튼을 정의하는 파일이다.
+// This file defines the circular icon button.
+
 import 'package:flutter/material.dart';
 
-// 흰 원 안에 아이콘이 들어간 둥근 버튼 (메뉴·검색 버튼에 쓴다)
+// 메뉴와 검색에 쓰는 둥근 버튼
 class CircleIconButton extends StatelessWidget {
   const CircleIconButton({
     super.key,
@@ -13,6 +16,7 @@ class CircleIconButton extends StatelessWidget {
   final Color iconColor;
   final VoidCallback? onPressed;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Material(

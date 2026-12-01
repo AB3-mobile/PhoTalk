@@ -1,3 +1,6 @@
+// 앱을 실행하고 화면에서 사용할 저장소 구현을 연결하는 파일이다.
+// This file starts the app and wires up the repository implementations used by the screens.
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -21,12 +24,14 @@ import 'features/search/recent_searches.dart';
 import 'domain/repositories/stats_repository.dart';
 import 'features/start/start_screen.dart';
 
+// 앱 실행 시작점
 void main() {
   runApp(PhoTalkApp());
 }
 
+// 앱 전체를 구성하는 최상위 위젯
 class PhoTalkApp extends StatelessWidget {
-  // 테스트에서 다른 구현(Mock)을 넣을 수 있게 열어둔다. 기본은 서버(Api).
+  // 테스트에서 Mock 주입 가능, 기본값은 서버 Api 구현
   PhoTalkApp({super.key, ChatroomRepository? chatroomRepository, PeopleRepository? peopleRepository})
       : chatroomRepository = chatroomRepository ?? ChatroomRepositoryApi(),
         peopleRepository = peopleRepository ?? PeopleRepositoryApi();
@@ -34,10 +39,10 @@ class PhoTalkApp extends StatelessWidget {
   final ChatroomRepository chatroomRepository;
   final PeopleRepository peopleRepository;
 
+  // 저장소 Provider 등록 후 시작 화면 표시
   @override
   Widget build(BuildContext context) {
-    // 어떤 구현을 쓸지 정하는 곳은 여기 한 군데다.
-    // 대화방·참여자·인물별 키워드·관계·검색은 서버(Api)에서 가져온다.
+    // 사용할 구현을 정하는 유일한 위치
     return MultiProvider(
       providers: [
         Provider<ChatroomRepository>.value(value: chatroomRepository),

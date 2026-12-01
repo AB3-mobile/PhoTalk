@@ -1,3 +1,6 @@
+// 하루 대화 원문을 보여 주는 시트를 담당하는 파일이다.
+// This file handles the bottom sheet showing the messages of a day.
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -9,11 +12,10 @@ import '../people_format.dart';
 import 'people_style.dart';
 import 'person_photo.dart';
 
-// 처음에 미리 보여 줄 대화 줄 수 (넘으면 "이 날 대화 전체 보기" 버튼이 나온다)
+// 미리 보여 줄 대화 줄 수
 const int _previewCount = 6;
 
-// 어느 하루("2022-05-19")의 원문 대화를 아래에서 올라오는 시트로 보여 준다
-// personName이 보낸 말은 오른쪽 파란 말풍선, 나머지는 왼쪽 회색 말풍선
+// 하루 대화 시트 열기, 선택한 사람의 말은 오른쪽 표시
 Future<void> showDayChatSheet(
   BuildContext context, {
   required String roomId,
@@ -34,6 +36,7 @@ Future<void> showDayChatSheet(
   );
 }
 
+// 시트 본문
 class _DayChatSheet extends StatefulWidget {
   const _DayChatSheet({
     required this.roomId,
@@ -49,6 +52,7 @@ class _DayChatSheet extends StatefulWidget {
   final String date;
   final Map<String, String?> avatars;
 
+  // 상태 객체 생성
   @override
   State<_DayChatSheet> createState() => _DayChatSheetState();
 }
@@ -58,12 +62,14 @@ class _DayChatSheetState extends State<_DayChatSheet> {
   bool _failed = false;
   bool _expanded = false;
 
+  // 초기값 설정
   @override
   void initState() {
     super.initState();
     _load();
   }
 
+  // 하루 대화 조회
   Future<void> _load() async {
     final repo = context.read<PeopleRepository>();
     try {
@@ -79,13 +85,14 @@ class _DayChatSheetState extends State<_DayChatSheet> {
     }
   }
 
-  // "2022-05-19" → "2022년 5월 19일"
+  // 날짜 제목
   String get _title {
     final p = widget.date.split('-');
     if (p.length != 3) return widget.date;
     return '${p[0]}년 ${int.tryParse(p[1]) ?? p[1]}월 ${int.tryParse(p[2]) ?? p[2]}일';
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final messages = _messages;
@@ -145,6 +152,7 @@ class _DayChatSheetState extends State<_DayChatSheet> {
     );
   }
 
+  // 상태에 맞는 본문
   Widget _body(List<ChatMessage>? messages) {
     if (_failed) {
       return Center(
@@ -176,7 +184,7 @@ class _DayChatSheetState extends State<_DayChatSheet> {
     );
   }
 
-  // 대화 한 줄 (시스템 알림 / 내가 고른 사람이 보낸 말 / 다른 사람이 보낸 말)
+  // 대화 한 줄, 시스템 알림과 말풍선 구분
   Widget _line(List<ChatMessage> list, int i) {
     final m = list[i];
     if (m.isSystem) {

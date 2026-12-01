@@ -1,5 +1,7 @@
 # sample_data
 
+[English](#english)
+
 테스트용 **가짜** 카카오톡 대화 내보내기 파일이다. 실제 사람/대화와 무관하다.
 
 - `demo_chat.txt`: 3명(민지/준호/서연)이 스터디·프로젝트 일정을 이야기하는 14일치 대화.
@@ -15,7 +17,7 @@
 python sample_data/upload_demo.py
 ```
 
-업로드는 바로 끝나지만, 인덱싱(그래프·요약·관계·아바타 생성)은 서버에서 몇 분 더 돈다. 서버 터미널에 `[JOB][pipeline] SUCCESS` 가 뜨면 끝난 것이다.
+업로드는 바로 끝나지만 인덱싱(그래프, 요약, 관계, 아바타 생성)은 서버에서 계속 진행된다. 서버 터미널에 `[JOB][pipeline] SUCCESS` 가 뜨면 끝난 것이다.
 
 ## 결과 확인
 
@@ -46,5 +48,29 @@ EOF
 
 ## 주의
 
-- 실제 개인 대화 파일은 이 폴더나 저장소에 올리지 않는다.
-- 같은 대화방을 다시 올리면 기존 인덱스를 덮어쓴다.
+- 같은 대화방을 다시 올리면 새 대화만 추가하고, 새 대화가 없으면 전체를 다시 인덱싱한다. 항상 덮어쓰려면 `python sample_data/upload_demo.py rewrite`로 실행한다.
+
+# English
+
+Fake KakaoTalk chat data and upload scripts for testing. The people and conversations are not real.
+
+- `demo_chat.txt`: 14 days of chat between 3 people about study and project schedules
+- `upload_demo.py`: uploads the chat to a running server
+- `people/`: test photos of the 3 people. See [people/README.md](people/README.md)
+- `upload_people.py`: uploads the photos with names and checks the saved faces
+
+Run from `backend` while the server is on.
+
+```
+python sample_data/upload_demo.py
+```
+
+The upload finishes quickly, but indexing continues on the server. The server terminal shows `[JOB][pipeline] SUCCESS` when indexing is done. Check the chatroom list with the command below. It succeeded if `indexed` is `true` and there are 3 participants.
+
+```
+curl -s -X POST http://localhost/messenger-chatrooms -H "Content-Type: application/json" -d "{}"
+```
+
+To test a question from the command line, use the Python snippet in the Korean section and replace `rid` with a `chatroom_id` from the list. Avatar images are saved in `user_data/messenger/<chatroom_id>/graphrag/parquet/output/statics/chatroom_avatars/`.
+
+Uploading the same chatroom again adds only new messages, and re-indexes everything if there are none. Use `python sample_data/upload_demo.py rewrite` to always overwrite.

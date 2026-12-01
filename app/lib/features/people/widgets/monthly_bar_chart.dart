@@ -1,3 +1,6 @@
+// 월별 메시지 수 막대 차트를 담당하는 파일이다.
+// This file handles the monthly message bar chart.
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -7,15 +10,13 @@ import '../../../core/app_text.dart';
 import '../people_format.dart';
 import 'people_style.dart';
 
-// 월별 메시지 수 막대 차트 (막대를 누르면 파랗게 강조되고 위에 건수 말풍선이 뜬다)
+// 월별 막대 차트
 class MonthlyBarChart extends StatelessWidget {
   const MonthlyBarChart({super.key, required this.months, required this.counts, required this.selected, required this.onTap});
 
-  // 가로축에 놓을 달 번호들 (예: 3~12)
   final List<int> months;
-  // 달 번호 → 메시지 수 (없는 달은 0으로 본다)
+  // 없는 달은 0 처리
   final Map<int, int> counts;
-  // 강조할 달 번호 (없으면 null)
   final int? selected;
   final ValueChanged<int> onTap;
 
@@ -24,6 +25,7 @@ class MonthlyBarChart extends StatelessWidget {
   static const double _labelH = 24;
   static const double _axisW = 38;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     var maxV = 0;
@@ -58,6 +60,7 @@ class MonthlyBarChart extends StatelessWidget {
     );
   }
 
+  // 막대 한 개
   Widget _bar(int m, int top) {
     final c = counts[m] ?? 0;
     final h = math.max(3.0, c / top * _plot);
@@ -114,7 +117,7 @@ class MonthlyBarChart extends StatelessWidget {
   }
 }
 
-// 위·가운데·아래 세 줄의 가로 점선
+// 가로 점선 페인터
 class _GridPainter extends CustomPainter {
   const _GridPainter({required this.top, required this.plot, required this.left});
 
@@ -122,6 +125,7 @@ class _GridPainter extends CustomPainter {
   final double plot;
   final double left;
 
+  // 캔버스에 그리기
   @override
   void paint(Canvas canvas, Size size) {
     final p = Paint()
@@ -137,6 +141,7 @@ class _GridPainter extends CustomPainter {
     }
   }
 
+  // 다시 그릴지 판단
   @override
   bool shouldRepaint(covariant _GridPainter old) => old.top != top || old.plot != plot || old.left != left;
 }

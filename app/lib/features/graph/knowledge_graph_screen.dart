@@ -1,3 +1,6 @@
+// 지식 그래프 보기 화면을 담당하는 파일이다.
+// This file handles the knowledge graph screen.
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -11,36 +14,35 @@ import '../collect/widgets/circle_icon_button.dart';
 import '../menu/app_menu_drawer.dart';
 import 'force_graph_view.dart';
 
-// 지식 그래프 보기 화면: 대화방을 가운데 두고 인물·키워드를 선으로 이은 그래프를 보여 준다
+// 지식 그래프 화면
 class KnowledgeGraphScreen extends StatefulWidget {
   const KnowledgeGraphScreen({super.key, this.chatroomId});
 
-  // 처음 보여 줄 대화방 (없으면 인덱싱이 끝난 첫 대화방)
+  // 처음 보여 줄 대화방
   final String? chatroomId;
 
+  // 상태 객체 생성
   @override
   State<KnowledgeGraphScreen> createState() => _KnowledgeGraphScreenState();
 }
 
 class _KnowledgeGraphScreenState extends State<KnowledgeGraphScreen> {
-  // 서버(또는 Mock)에서 받은 대화방 목록
   List<Chatroom> _rooms = [];
-  // 지금 보고 있는 대화방 id
   String? _roomId;
-  // 만들어 낸 그래프 (불러오는 중이거나 실패하면 null)
   GraphData? _graph;
   bool _loading = true;
   String? _error;
-  // 대화방을 빠르게 바꿨을 때 늦게 온 이전 응답을 버리기 위한 번호
+  // 늦게 온 이전 응답을 버리기 위한 번호
   int _token = 0;
 
+  // 초기값 설정
   @override
   void initState() {
     super.initState();
     _init();
   }
 
-  // 대화방 목록을 읽고 처음 볼 대화방을 정해 그래프를 불러온다
+  // 대화방 목록 조회 후 첫 그래프 불러오기
   Future<void> _init() async {
     final chat = context.read<ChatroomRepository>();
     try {
@@ -59,7 +61,7 @@ class _KnowledgeGraphScreenState extends State<KnowledgeGraphScreen> {
     await _load(id);
   }
 
-  // 대화방 id로 이름을 찾는다 (목록에 없으면 기본 이름)
+  // 대화방 이름 조회
   String _roomName(String id) {
     for (final r in _rooms) {
       if (r.id == id) return r.name;
@@ -67,7 +69,7 @@ class _KnowledgeGraphScreenState extends State<KnowledgeGraphScreen> {
     return '대화방';
   }
 
-  // 한 대화방의 지식 그래프(노드·선)를 서버에서 읽는다
+  // 대화방 그래프 조회
   Future<void> _load(String roomId) async {
     final repo = context.read<GraphRepository>();
     final token = ++_token;
@@ -93,7 +95,7 @@ class _KnowledgeGraphScreenState extends State<KnowledgeGraphScreen> {
     }
   }
 
-  // 다른 대화방을 고르는 목록을 아래에서 띄운다
+  // 대화방 선택 목록 표시
   Future<void> _pickRoom() async {
     final indexed = _rooms.where((r) => r.indexed).toList();
     final list = indexed.isNotEmpty ? indexed : _rooms;
@@ -121,6 +123,7 @@ class _KnowledgeGraphScreenState extends State<KnowledgeGraphScreen> {
     if (picked != null && picked != _roomId) _load(picked);
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final name = _roomId == null ? '대화방' : _roomName(_roomId!);
@@ -147,7 +150,7 @@ class _KnowledgeGraphScreenState extends State<KnowledgeGraphScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            // 현재 분석 중인 대화방 이름 (누르면 다른 대화방 선택)
+            // 현재 대화방 이름, 누르면 변경
             InkWell(
               borderRadius: BorderRadius.circular(20),
               onTap: _pickRoom,
@@ -172,7 +175,7 @@ class _KnowledgeGraphScreenState extends State<KnowledgeGraphScreen> {
     );
   }
 
-  // 불러오는 중·실패·빈 그래프·정상 그래프에 맞는 본문을 만든다
+  // 로딩, 실패, 빈 상태에 맞는 본문
   Widget _body() {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) {

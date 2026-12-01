@@ -1,6 +1,5 @@
-# 메신저 대화방의 목록·참여자·관계·키워드·분위기·메시지·요약 등을 DB에서 조회해 반환한다.
-
-# Utility functions that read and return messenger chatroom data — room lists, participants, relationships, keywords, mood, messages, and summaries — from the database.
+# 대화방 정보를 DB에서 조회하는 파일이다.
+# This file reads the chatroom information from the database.
 
 import calendar
 import json
@@ -10,7 +9,7 @@ from util.database.chatroom_db_writer import get_latest_chatroom
 from util.user_path import list_accounts, UserPaths
 
 
-# 모든 단톡방의 이름·메시지 수·참여자 수·참여자 목록을 모아 반환한다 (인덱싱 중인 방도 indexed:False로 포함, 기간 지정 시 그 기간 집계)
+# 단톡방 목록 조회, 인덱싱 중인 방도 포함
 def list_indexed_chatrooms(base_dir: str, start_date: str = None, end_date: str = None):
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
@@ -19,7 +18,7 @@ def list_indexed_chatrooms(base_dir: str, start_date: str = None, end_date: str 
         for acc in list_accounts(base_dir, "messenger"):
             chatroom_id = acc["user_id"]
 
-            # 인덱싱 중인 채팅방도 목록에 넣고 "생성 중" 배지로 보여준다
+            # 인덱싱 중인 방은 생성 중 표시
             if not acc["indexed"]:
                 if start_date and end_date:
                     continue
@@ -126,7 +125,7 @@ def list_indexed_chatrooms(base_dir: str, start_date: str = None, end_date: str 
         conn.close()
 
 
-# 인덱싱된 모든 단톡방을 통틀어 가장 이른/늦은 메시지 날짜를 반환한다 (인덱싱된 방 없으면 둘 다 None)
+# 전체 대화의 첫 날짜와 마지막 날짜 조회
 def get_messenger_date_range(base_dir: str):
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
@@ -163,7 +162,7 @@ def get_messenger_date_range(base_dir: str):
         conn.close()
 
 
-# 가장 최근 인덱싱의 메시지 수·소요 시간·날짜를 반환한다 (인덱싱 기록 없으면 0/None)
+# 최근 인덱싱 정보 조회
 def get_chatroom_sync_stats(chatroom_id: str):
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
@@ -198,7 +197,7 @@ def get_chatroom_sync_stats(chatroom_id: str):
     }
 
 
-# 인덱싱 전 방을 위해 account.json에 저장된 room_name을 읽어 반환한다 (실패 시 None)
+# 계정 정보 파일에서 방 이름 읽기
 def _room_name_from_account_meta(chatroom_id: str):
     try:
         from config.settings import BASE_DIR
@@ -212,7 +211,7 @@ def _room_name_from_account_meta(chatroom_id: str):
         return None
 
 
-# chatroom_id로 방 이름만 조회한다 (DB에 없으면 account.json의 이름으로 폴백)
+# 방 이름 조회, DB에 없으면 파일에서 조회
 def get_chatroom_name(chatroom_id: str):
     latest = get_latest_chatroom(chatroom_id)
     if not latest:
@@ -237,7 +236,7 @@ def get_chatroom_name(chatroom_id: str):
         conn.close()
 
 
-# 채팅방의 참여자 전체 목록(id/이름/누적 메시지 수/설명)을 기간과 무관하게 반환한다 (미인덱싱 방이면 None)
+# 참여자 전체 목록 조회
 def get_chatroom_people(chatroom_id: str):
     latest = get_latest_chatroom(chatroom_id)
     if not latest:
@@ -273,7 +272,7 @@ def get_chatroom_people(chatroom_id: str):
     ]
 
 
-# 채팅방 참여자별로 지정 기간에 보낸 메시지 수와 프로필 설명을 반환한다 (미인덱싱 방이면 None)
+# 기간별 참여자 메시지 수와 설명 조회
 def get_chatroom_people_stats(chatroom_id: str, start_date: str, end_date: str):
     latest = get_latest_chatroom(chatroom_id)
     if not latest:
@@ -318,7 +317,7 @@ def get_chatroom_people_stats(chatroom_id: str, start_date: str, end_date: str):
     ]
 
 
-# chatroom_relationship 테이블의 실제 저장된 관계만 relation_label별로 집계해 count 내림차순으로 반환한다
+# 관계 종류별 개수 집계
 def get_chatroom_relationship_stats(chatroom_id: str):
     latest = get_latest_chatroom(chatroom_id)
     if not latest:
@@ -350,7 +349,7 @@ def get_chatroom_relationship_stats(chatroom_id: str):
     }
 
 
-# chatroom_relationship 테이블에서 이 채팅방의 사람-사람 관계 중 양쪽 다 active_names에 속한 것만 반환한다
+# 활동 참여자 사이의 관계 조회
 def get_chatroom_relationships(paths, active_names: set) -> list:
     latest = get_latest_chatroom(paths.USER_ID)
     if not latest:
@@ -390,7 +389,7 @@ def get_chatroom_relationships(paths, active_names: set) -> list:
     return result
 
 
-# 채팅방 참여자 명단(participant_id 지정 시 그 한 명)의 프로필 설명과 기간 내 메시지 수를 반환한다 (기간 0건도 포함)
+# 참여자 상세 정보 조회
 def get_chatroom_person_detail(chatroom_id: str, start_date: str, end_date: str, participant_id: str = None):
     latest = get_latest_chatroom(chatroom_id)
     if not latest:
@@ -418,7 +417,7 @@ def get_chatroom_person_detail(chatroom_id: str, start_date: str, end_date: str,
     if not roster:
         return None
 
-    # 기간 내 메시지 수
+    # 기간 안 메시지 수
     period_counts = {
         row["name"]: row["message_count"]
         for row in (get_chatroom_people_stats(chatroom_id, start_date, end_date) or [])
@@ -435,7 +434,7 @@ def get_chatroom_person_detail(chatroom_id: str, start_date: str, end_date: str,
     ]
 
 
-# 채팅방의 지정 기간에 걸치는 월별/연별 분위기 점수·설명을 message_mood 테이블에서 읽어 반환한다 (미인덱싱 방이면 None)
+# 기간별 분위기 조회
 def get_chatroom_mood(chatroom_id: str, start_date: str, end_date: str):
     latest = get_latest_chatroom(chatroom_id)
     if not latest:
@@ -477,7 +476,7 @@ def get_chatroom_mood(chatroom_id: str, start_date: str, end_date: str):
     return {"monthly": monthly, "yearly": yearly}
 
 
-# 특정 참여자가 지정 기간에 사용한 키워드별 언급 횟수를 반환한다 (미인덱싱 방이면 None, 명단에 없으면 False)
+# 참여자의 키워드 언급 수 조회
 def get_chatroom_keywords_by_person(chatroom_id: str, start_date: str, end_date: str, participant_id: str):
     latest = get_latest_chatroom(chatroom_id)
     if not latest:
@@ -519,7 +518,7 @@ def get_chatroom_keywords_by_person(chatroom_id: str, start_date: str, end_date:
     return [{"word": row["word"], "count": int(row["count"] or 0)} for row in rows]
 
 
-# 채팅방 전체(모든 참여자·전체 기간 합산)의 키워드별 총 언급 수를 count 내림차순으로 반환한다
+# 방 전체 키워드 순위 조회
 def get_chatroom_keyword_stats(chatroom_id: str):
     latest = get_latest_chatroom(chatroom_id)
     if not latest:
@@ -547,8 +546,7 @@ def get_chatroom_keyword_stats(chatroom_id: str):
     return {"keywords": [{"word": row["word"], "count": int(row["count"] or 0)} for row in rows]}
 
 
-# 채팅방 전체(모든 참여자 합산)의 월별 메시지 수를 [{month, count}]로 반환한다 (미인덱싱 방이면 None)
-# 단톡방은 발신/수신 구분이 없는 그룹 대화라 "송수신 횟수" = 그 달에 오간 전체 메시지 수로 집계한다.
+# 단톡방은 송수신 구분 없이 전체 메시지 수 집계
 def get_chatroom_monthly_message_stats(chatroom_id: str):
     latest = get_latest_chatroom(chatroom_id)
     if not latest:
@@ -576,7 +574,7 @@ def get_chatroom_monthly_message_stats(chatroom_id: str):
     return [{"month": row["month"], "count": int(row["count"] or 0)} for row in rows]
 
 
-# 채팅방 전체(모든 참여자 합산)의 월별 키워드 목록·언급 수를 {월: [{word, count}]}로 반환한다 (미인덱싱 방이면 None)
+# 방의 월별 키워드 조회
 def get_chatroom_keyword_monthly_stats(chatroom_id: str, start_date: str = None, end_date: str = None):
     latest = get_latest_chatroom(chatroom_id)
     if not latest:
@@ -612,7 +610,7 @@ def get_chatroom_keyword_monthly_stats(chatroom_id: str, start_date: str = None,
     return monthly
 
 
-# 채팅방 전체가 특정 월에 날짜별로 언급한 키워드 목록·횟수를 {날짜: [{word, count}]}로 반환한다 (미인덱싱 방이면 None)
+# 특정 월의 날짜별 키워드 조회
 def get_chatroom_keyword_daily_stats(chatroom_id: str, month: str):
     latest = get_latest_chatroom(chatroom_id)
     if not latest:
@@ -652,7 +650,7 @@ def get_chatroom_keyword_daily_stats(chatroom_id: str, month: str):
     return daily
 
 
-# 특정 날짜에 특정 키워드를 언급한 참여자별 횟수를 count 내림차순 목록으로 반환한다 (미인덱싱 방이면 None)
+# 키워드를 언급한 참여자 조회
 def get_chatroom_keyword_mentioners(chatroom_id: str, date: str, keyword: str):
     latest = get_latest_chatroom(chatroom_id)
     if not latest:
@@ -685,7 +683,7 @@ def get_chatroom_keyword_mentioners(chatroom_id: str, date: str, keyword: str):
     return [{"participant_id": r["participant_id"], "name": r["participant_id"], "count": int(r["count"] or 0)} for r in rows]
 
 
-# 특정 참여자가 월별로 보낸 메시지 수와 총합을 집계해 반환한다 (미인덱싱 방이면 None, 명단에 없으면 False)
+# 참여자의 월별 메시지 수 조회
 def get_chatroom_person_monthly_stats(chatroom_id: str, participant_id: str, start_date: str = None, end_date: str = None):
     latest = get_latest_chatroom(chatroom_id)
     if not latest:
@@ -730,7 +728,7 @@ def get_chatroom_person_monthly_stats(chatroom_id: str, participant_id: str, sta
     return {"monthly": monthly, "total": total}
 
 
-# 특정 참여자가 특정 월에 날짜별로 보낸 메시지 수를 집계해 반환한다 (미인덱싱 방이면 None, 명단에 없으면 False)
+# 참여자의 날짜별 메시지 수 조회
 def get_chatroom_person_daily_stats(chatroom_id: str, participant_id: str, month: str):
     latest = get_latest_chatroom(chatroom_id)
     if not latest:
@@ -784,7 +782,7 @@ def get_chatroom_person_daily_stats(chatroom_id: str, participant_id: str, month
     return {"days": days}
 
 
-# 채팅방의 특정 날짜 하루치 대화 원문 메시지를 parquet에서 파싱해 시간순으로 반환한다 (미인덱싱 방이면 None)
+# 하루 대화 원문 조회
 def get_chatroom_day_messages(base_dir: str, chatroom_id: str, date: str):
     from util.message_statics import _parse_message_blocks_from_parquet
 
@@ -805,7 +803,7 @@ def get_chatroom_day_messages(base_dir: str, chatroom_id: str, date: str):
     return messages
 
 
-# 채팅방의 월별/연별 LLM 요약을 기간 오름차순으로 반환한다 (미인덱싱 방이면 None)
+# 월별, 연별 요약 조회
 def get_chatroom_summaries(chatroom_id: str, summarize_unit: str):
     latest = get_latest_chatroom(chatroom_id)
     if not latest:

@@ -1,3 +1,6 @@
+// 대화 메시지와 하루치 대화 묶음의 형태를 정의하는 파일이다.
+// This file defines the models for a chat message and a daily chat block.
+
 // 대화 한 줄
 class ChatMessage {
   final String time;
@@ -12,6 +15,7 @@ class ChatMessage {
     required this.isSystem,
   });
 
+  // JSON에서 메시지 생성
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
         time: json['time'] as String? ?? '',
         sender: json['sender'] as String?,
@@ -20,7 +24,7 @@ class ChatMessage {
       );
 }
 
-// 하루치 대화 묶음 (검색 결과의 근거 원문)
+// 하루치 대화 묶음, 검색 결과의 근거 원문
 class ChatBlock {
   final String id;
   final String roomName;
@@ -34,6 +38,7 @@ class ChatBlock {
     required this.messages,
   });
 
+  // JSON에서 대화 묶음 생성
   factory ChatBlock.fromJson(Map<String, dynamic> json) => ChatBlock(
         id: json['id'] as String,
         roomName: json['room_name'] as String? ?? '',

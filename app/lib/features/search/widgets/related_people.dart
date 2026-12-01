@@ -1,3 +1,6 @@
+// 근거 대화에 나온 관련 인물을 보여 주는 파일이다.
+// This file shows the people found in the evidence messages.
+
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -10,12 +13,13 @@ import '../../../domain/repositories/photo_repository.dart';
 import '../../../domain/repositories/search_repository.dart';
 import '../../collect/widgets/person_avatar.dart';
 
-// 검색 결과의 근거 대화에 나온 사람들을 얼굴 사진(없으면 기본 아바타)과 이름으로 보여 준다
+// 관련 인물 목록
 class RelatedPeople extends StatefulWidget {
   const RelatedPeople({super.key, required this.sources});
 
   final List<SearchSource> sources;
 
+  // 상태 객체 생성
   @override
   State<RelatedPeople> createState() => _RelatedPeopleState();
 }
@@ -24,13 +28,14 @@ class _RelatedPeopleState extends State<RelatedPeople> {
   List<String> _names = [];
   final Map<String, Uint8List> _faces = {};
 
+  // 초기값 설정
   @override
   void initState() {
     super.initState();
     _load();
   }
 
-  // 근거 대화들을 불러 발화자 이름을 모으고, 이름마다 얼굴 사진을 받아 온다 (실패한 건 건너뛴다)
+  // 발화자 이름과 얼굴 사진 조회
   Future<void> _load() async {
     final search = context.read<SearchRepository>();
     final photo = context.read<PhotoRepository>();
@@ -54,6 +59,7 @@ class _RelatedPeopleState extends State<RelatedPeople> {
     }));
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     if (_names.isEmpty) return const SizedBox.shrink();

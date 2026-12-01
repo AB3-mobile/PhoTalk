@@ -1,3 +1,6 @@
+// 완성된 관계 그래프와 요약을 보여 주는 화면을 담당하는 파일이다.
+// This file handles the screen that shows the finished graph and its summary.
+
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -16,22 +19,23 @@ import 'widgets/main_header.dart';
 import 'widgets/next_button.dart';
 import 'widgets/person_avatar.dart';
 
-// 그래프 완성 화면: 만들어진 관계 그래프를 작게 보여 주고 인물·관계·사진 수와 관계가 많은 사람 3명을 알려 준다
+// 그래프 완성 화면
 class GraphDoneScreen extends StatefulWidget {
   const GraphDoneScreen({super.key, required this.controller});
 
   final CollectController controller;
 
+  // 상태 객체 생성
   @override
   State<GraphDoneScreen> createState() => _GraphDoneScreenState();
 }
 
 class _GraphDoneScreenState extends State<GraphDoneScreen> {
-  // 서버에서 받은 인물 사이 관계 (아직 못 받았거나 실패하면 null)
   List<Relationship>? _relations;
-  // 인물 이름별 얼굴 사진 (업로드한 사진에서 얼굴만 잘라낸 JPEG, 없으면 목록에 없음)
+  // 이름별 얼굴 사진
   final Map<String, Uint8List> _faces = {};
 
+  // 초기값 설정
   @override
   void initState() {
     super.initState();
@@ -39,7 +43,7 @@ class _GraphDoneScreenState extends State<GraphDoneScreen> {
     _loadFaces();
   }
 
-  // 대화 참여자마다 서버에 저장된 얼굴 사진을 받아 둔다 (없거나 실패하면 기본 아바타)
+  // 참여자 얼굴 사진 조회, 실패 시 기본 아바타
   Future<void> _loadFaces() async {
     final repo = context.read<PhotoRepository>();
     await Future.wait(widget.controller.participantNames.map((name) async {
@@ -50,7 +54,7 @@ class _GraphDoneScreenState extends State<GraphDoneScreen> {
     }));
   }
 
-  // 첫 대화방의 관계 목록을 읽어온다 (실패하면 관계 수는 '-'로 보인다)
+  // 첫 대화방 관계 조회, 실패 시 하이픈 표시
   Future<void> _loadRelations() async {
     final c = widget.controller;
     if (c.roomIds.isEmpty) return;
@@ -65,7 +69,7 @@ class _GraphDoneScreenState extends State<GraphDoneScreen> {
     } catch (_) {}
   }
 
-  // 사람별 관계 수를 세어 많은 순서로 최대 3명을 돌려준다
+  // 관계가 많은 최대 3명 반환
   List<MapEntry<String, int>> get _top3 {
     final counts = <String, int>{};
     for (final r in _relations ?? const <Relationship>[]) {
@@ -76,12 +80,13 @@ class _GraphDoneScreenState extends State<GraphDoneScreen> {
     return list.take(3).toList();
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
     final room = c.pendingChats.isNotEmpty ? c.pendingChats.first.displayName : '대화방';
     final period = c.period;
-    // 그래프에 그릴 인물 (관계가 많은 사람이 있으면 우선, 없으면 참여자 순서)
+    // 관계가 많은 인물 우선, 없으면 참여자 순서
     final people = (_top3.map((e) => e.key).toList() +
             c.participantNames.where((n) => !_top3.any((e) => e.key == n)).toList())
         .take(6)
@@ -156,7 +161,7 @@ class _GraphDoneScreenState extends State<GraphDoneScreen> {
     );
   }
 
-  // '가장 많이 이어진 사람' 카드 (1위는 파란 테두리로 강조)
+  // 가장 많이 이어진 사람 카드
   Widget _buildTop3() {
     final top = _top3;
     return Container(
@@ -182,7 +187,7 @@ class _GraphDoneScreenState extends State<GraphDoneScreen> {
                           decoration: i == 0
                               ? BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.accent, width: 2))
                               : null,
-                          // 얼굴 사진이 저장된 사람은 얼굴, 없으면 기본 아바타
+                          // 얼굴 사진이 없으면 기본 아바타
                           child: _faces[top[i].key] == null
                               ? PersonAvatar(index: i, size: 36)
                               : ClipOval(
@@ -210,7 +215,7 @@ class _GraphDoneScreenState extends State<GraphDoneScreen> {
   }
 }
 
-// 숫자 한 개를 보여 주는 작은 통계 카드 (이름표, 숫자, 단위)
+// 숫자 통계 카드
 class _Stat extends StatelessWidget {
   const _Stat({required this.label, required this.value, required this.unit});
 
@@ -218,6 +223,7 @@ class _Stat extends StatelessWidget {
   final String value;
   final String unit;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -238,8 +244,8 @@ class _Stat extends StatelessWidget {
   }
 }
 
-// 가운데 대화방 노드와 둘레의 인물 노드를 선으로 이은 작은 그래프 미리보기
-// 인물 노드에 마우스를 올리거나 탭하면 노드가 커지며 그 사람의 얼굴 사진을 보여 준다
+// 대화방과 인물을 잇는 작은 그래프
+// 노드를 올리거나 탭하면 얼굴 사진 표시
 class _GraphPreview extends StatefulWidget {
   const _GraphPreview({required this.center, required this.people, required this.faces});
 
@@ -247,26 +253,27 @@ class _GraphPreview extends StatefulWidget {
   final List<String> people;
   final Map<String, Uint8List> faces;
 
+  // 상태 객체 생성
   @override
   State<_GraphPreview> createState() => _GraphPreviewState();
 }
 
 class _GraphPreviewState extends State<_GraphPreview> {
-  // 노드 기본 크기와 얼굴을 보여 줄 때 커지는 크기
   static const double _small = 34;
   static const double _big = 68;
   static const Duration _anim = Duration(milliseconds: 180);
 
-  // 마우스를 올린 노드와 탭으로 고정한 노드 (없으면 -1)
+  // 올려 둔 노드와 탭한 노드, 없으면 -1
   int _hovered = -1;
   int _tapped = -1;
 
+  // 인물 이름 목록
   List<String> get people => widget.people;
 
-  // 얼굴을 보여 줄 노드 (마우스를 올린 노드가 우선)
+  // 마우스 올린 노드를 우선 표시
   int get _active => _hovered >= 0 ? _hovered : _tapped;
 
-  // i번째 인물 노드의 중심 위치 (위쪽에서 시작해 타원형으로 고르게 배치)
+  // 타원형 배치의 노드 위치 계산
   Offset _pos(int i, Size size) {
     final angle = -math.pi / 2 + 2 * math.pi * i / math.max(people.length, 1);
     return Offset(
@@ -275,7 +282,7 @@ class _GraphPreviewState extends State<_GraphPreview> {
     );
   }
 
-  // i번째 인물 노드 (아바타 동그라미 중심이 위치점보다 3px 위에 오도록 둔다)
+  // 인물 노드 생성
   Widget _node(int i, Size size) {
     final p = _pos(i, size);
     final face = widget.faces[people[i]];
@@ -324,6 +331,7 @@ class _GraphPreviewState extends State<_GraphPreview> {
     );
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
@@ -357,7 +365,7 @@ class _GraphPreviewState extends State<_GraphPreview> {
               ),
             ),
           ),
-          // 커진 노드가 다른 노드와 가운데 노드를 덮도록 맨 마지막에 그린다
+          // 커진 노드는 마지막에 그려 위에 표시
           for (var i = 0; i < people.length; i++)
             if (i != active) _node(i, size),
           if (active >= 0 && active < people.length) _node(active, size),
@@ -367,13 +375,14 @@ class _GraphPreviewState extends State<_GraphPreview> {
   }
 }
 
-// 가운데에서 인물로 가는 굵은 선과 인물끼리 잇는 연한 선을 그리는 페인터
+// 노드를 잇는 선 페인터
 class _LinePainter extends CustomPainter {
   const _LinePainter(this.points, this.center);
 
   final List<Offset> points;
   final Offset center;
 
+  // 캔버스에 그리기
   @override
   void paint(Canvas canvas, Size size) {
     final thin = Paint()
@@ -390,6 +399,7 @@ class _LinePainter extends CustomPainter {
     }
   }
 
+  // 다시 그릴지 판단
   @override
   bool shouldRepaint(covariant _LinePainter old) => true;
 }

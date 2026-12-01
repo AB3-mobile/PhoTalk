@@ -1,3 +1,6 @@
+// 선택한 사진 요약 카드를 담당하는 파일이다.
+// This file handles the card summarizing the selected photos.
+
 import 'package:flutter/material.dart';
 
 import '../../../core/app_colors.dart';
@@ -7,7 +10,7 @@ import '../collect_data.dart';
 import 'picked_photo_image.dart';
 import 'section_card.dart';
 
-// PHOTO 카드: 사진이 없으면 선택 영역, 있으면 썸네일 요약과 '+ 사진 추가'를 보여준다
+// 사진 카드
 class PhotoSection extends StatelessWidget {
   const PhotoSection({
     super.key,
@@ -21,11 +24,11 @@ class PhotoSection extends StatelessWidget {
   final int photoCount;
   final int namedCount;
   final VoidCallback onPick;
-  // 앞쪽 썸네일로 보여줄 선택된 사진들 (선택 순서)
   final List<PickedPhoto> photos;
-  // 대화방이 없으면 false (사진 선택 박스를 흐리게 막는다)
+  // 대화방이 없으면 false, 선택 영역 비활성
   final bool enabled;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final hasPhotos = photoCount > 0;
@@ -42,7 +45,7 @@ class PhotoSection extends StatelessWidget {
     );
   }
 
-  // 사진이 없을 때 보이는 큰 '사진 선택하기' 영역
+  // 사진이 없을 때의 선택 영역
   Widget _buildEmpty() {
     return DashedBox(
       height: 132,
@@ -66,7 +69,7 @@ class PhotoSection extends StatelessWidget {
     );
   }
 
-  // 사진이 있을 때 보이는 썸네일 줄, 요약 줄, '+ 사진 추가' 버튼
+  // 사진이 있을 때의 썸네일과 요약
   Widget _buildCollected() {
     final shown = photos.take(4).toList();
     final rest = photoCount - shown.length;
@@ -119,13 +122,14 @@ class PhotoSection extends StatelessWidget {
   }
 }
 
-// 정사각형 사진 썸네일 자리 (실제 사진 대신 색 칸, label이 있으면 글자를 얹는다)
+// 썸네일 칸
 class _Thumb extends StatelessWidget {
   const _Thumb({required this.color, this.label});
 
   final Color color;
   final String? label;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return AspectRatio(
