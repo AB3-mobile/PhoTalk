@@ -1,10 +1,13 @@
+// 수집 화면의 카드 틀을 정의하는 파일이다.
+// This file defines the card frame of the collection screen.
+
 import 'package:flutter/material.dart';
 
 import '../../../core/app_colors.dart';
 import '../../../core/app_text.dart';
 import 'status_badge.dart';
 
-// TALK/PHOTO 같은 흰 카드 틀 (작은 라벨, 제목, 상태 배지, 내용 영역)
+// 대화방과 사진 카드 공통 틀
 class SectionCard extends StatelessWidget {
   const SectionCard({
     super.key,
@@ -23,6 +26,7 @@ class SectionCard extends StatelessWidget {
   final bool badgeDone;
   final Widget child;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Container(

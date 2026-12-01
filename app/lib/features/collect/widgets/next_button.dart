@@ -1,9 +1,12 @@
+// 화면 하단의 다음 버튼을 정의하는 파일이다.
+// This file defines the bottom next button.
+
 import 'package:flutter/material.dart';
 
 import '../../../core/app_colors.dart';
 import '../../../core/app_text.dart';
 
-// 화면 아래 큰 파란 버튼 (사진이 없으면 흐리게 막고, 준비되면 파란 그라데이션)
+// 비활성 상태를 지원하는 하단 버튼
 class NextButton extends StatelessWidget {
   const NextButton({
     super.key,
@@ -14,9 +17,9 @@ class NextButton extends StatelessWidget {
 
   final bool enabled;
   final VoidCallback onPressed;
-  // 버튼에 적힐 글자
   final String label;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Container(

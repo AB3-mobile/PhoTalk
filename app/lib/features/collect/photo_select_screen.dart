@@ -1,3 +1,6 @@
+// 기기에서 사진을 가져와 고르는 화면을 담당하는 파일이다.
+// This file handles the screen for picking photos from the device.
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
@@ -10,28 +13,28 @@ import 'widgets/next_button.dart';
 import 'widgets/picked_photo_image.dart';
 import 'widgets/sub_screen_scaffold.dart';
 
-// 사진 선택 화면: 기기에서 사진을 가져와 눌러 고르고(선택 순서 표시) 다음에 이름 입력으로 넘어간다
+// 사진 선택 화면
 class PhotoSelectScreen extends StatefulWidget {
   const PhotoSelectScreen({super.key, required this.controller});
 
   final CollectController controller;
 
+  // 상태 객체 생성
   @override
   State<PhotoSelectScreen> createState() => _PhotoSelectScreenState();
 }
 
 class _PhotoSelectScreenState extends State<PhotoSelectScreen> {
-  // 지금 선택한 사진 번호 (선택한 순서 그대로)
   late final List<int> _selected = List.of(widget.controller.selectedPhotos);
 
-  // 사진을 누르면 선택하고, 이미 선택했으면 해제한다
+  // 사진 선택 또는 해제
   void _toggle(int id) {
     setState(() {
       _selected.contains(id) ? _selected.remove(id) : _selected.add(id);
     });
   }
 
-  // 기기의 사진 선택창을 열어 고른 사진들을 목록에 붙이고 바로 선택해 둔다
+  // 사진 선택창에서 가져온 사진을 바로 선택
   Future<void> _pick() async {
     final files = await FilePicker.pickFiles(
       type: FileType.custom,
@@ -47,7 +50,7 @@ class _PhotoSelectScreenState extends State<PhotoSelectScreen> {
     setState(() => _selected.addAll(ids));
   }
 
-  // 선택을 저장하고 이름 입력 화면으로 간다 (거기서 끝나면 이 화면도 닫는다)
+  // 선택 저장 후 이름 입력 화면 이동
   Future<void> _next() async {
     widget.controller.setSelection(_selected);
     final done = await Navigator.push<bool>(
@@ -57,6 +60,7 @@ class _PhotoSelectScreenState extends State<PhotoSelectScreen> {
     if (done == true && mounted) Navigator.pop(context, true);
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final photos = widget.controller.photos;
@@ -73,7 +77,7 @@ class _PhotoSelectScreenState extends State<PhotoSelectScreen> {
                 mainAxisSpacing: 8,
                 crossAxisSpacing: 8,
               ),
-              // 첫 칸은 '사진 추가' 버튼, 그 뒤로 가져온 사진들
+              // 첫 칸은 사진 추가 버튼
               itemCount: photos.length + 1,
               itemBuilder: (_, i) {
                 if (i == 0) return _AddTile(onTap: _pick);
@@ -106,12 +110,13 @@ class _PhotoSelectScreenState extends State<PhotoSelectScreen> {
   }
 }
 
-// 그리드 첫 칸: 누르면 기기의 사진 선택창을 연다
+// 사진 추가 칸
 class _AddTile extends StatelessWidget {
   const _AddTile({required this.onTap});
 
   final VoidCallback onTap;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -135,15 +140,15 @@ class _AddTile extends StatelessWidget {
   }
 }
 
-// 사진 한 칸 (선택하면 파란 테두리와 선택 순서 번호가 붙는다)
+// 사진 한 칸, 선택 순서 표시
 class _PhotoTile extends StatelessWidget {
   const _PhotoTile({required this.photo, required this.order, required this.onTap});
 
   final PickedPhoto photo;
-  // 선택 순서 (1부터), 선택 안 됐으면 0
   final int order;
   final VoidCallback onTap;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final selected = order > 0;

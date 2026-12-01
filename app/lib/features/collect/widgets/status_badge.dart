@@ -1,16 +1,20 @@
+// 카드의 상태 배지를 정의하는 파일이다.
+// This file defines the status badge of a card.
+
 import 'package:flutter/material.dart';
 
 import '../../../core/app_colors.dart';
 import '../../../core/app_text.dart';
 
-// 카드 오른쪽 위에 놓는 알약 모양 상태 표시 ("1개 가져옴", "아직 없음")
+// 상태 표시 배지
 class StatusBadge extends StatelessWidget {
   const StatusBadge({super.key, required this.label, required this.done});
 
   final String label;
-  // true면 초록(완료), false면 회색(아직 없음)
+  // true면 완료, false면 없음
   final bool done;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Container(

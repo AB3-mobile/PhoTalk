@@ -1,10 +1,13 @@
+// 하위 화면의 공통 틀을 정의하는 파일이다.
+// This file defines the common layout of sub screens.
+
 import 'package:flutter/material.dart';
 
 import '../../../core/app_colors.dart';
 import '../../../core/app_text.dart';
 import 'circle_icon_button.dart';
 
-// 뒤로가기 버튼과 제목이 위에 있는 하위 화면의 공통 틀 (본문 + 아래 고정 영역)
+// 뒤로가기와 제목이 있는 공통 틀
 class SubScreenScaffold extends StatelessWidget {
   const SubScreenScaffold({
     super.key,
@@ -15,9 +18,9 @@ class SubScreenScaffold extends StatelessWidget {
 
   final String title;
   final Widget body;
-  // 화면 아래에 고정할 버튼 영역 (없으면 생략)
   final Widget? bottom;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Scaffold(

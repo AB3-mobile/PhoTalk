@@ -1,6 +1,9 @@
+// 사진 대신 보여 주는 그림 칸을 정의하는 파일이다.
+// This file defines the placeholder shown instead of a photo.
+
 import 'package:flutter/material.dart';
 
-// 실제 사진 대신 쓰는 그림 자리 (산과 해가 있는 파란/청록 그라데이션 칸)
+// 사진 대체 그림 칸
 class PhotoPlaceholder extends StatelessWidget {
   const PhotoPlaceholder({
     super.key,
@@ -9,12 +12,12 @@ class PhotoPlaceholder extends StatelessWidget {
     this.dim = false,
   });
 
-  // 사진 번호 (홀짝에 따라 파랑/청록 색을 번갈아 쓴다)
   final int variant;
   final double radius;
-  // true면 어둡게 덮는다 (이름 입력이 끝난 사진 표시)
+  // true면 어둡게 표시
   final bool dim;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final blue = variant.isEven;
@@ -42,10 +45,11 @@ class PhotoPlaceholder extends StatelessWidget {
   }
 }
 
-// 해(원)와 산(삼각형 두 개)을 칸 크기에 맞춰 그리는 페인터
+// 해와 산 페인터
 class _ScenePainter extends CustomPainter {
   const _ScenePainter();
 
+  // 캔버스에 그리기
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..color = const Color(0xCCFFFFFF);
@@ -68,6 +72,7 @@ class _ScenePainter extends CustomPainter {
     canvas.drawPath(small, paint);
   }
 
+  // 다시 그릴지 판단
   @override
   bool shouldRepaint(covariant _ScenePainter oldDelegate) => false;
 }

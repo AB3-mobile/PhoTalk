@@ -1,3 +1,6 @@
+// 대화방과 사진을 모으는 데이터 수집 화면을 담당하는 파일이다.
+// This file handles the data collection screen for chatrooms and photos.
+
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
@@ -15,32 +18,32 @@ import 'widgets/circle_icon_button.dart';
 import 'widgets/next_button.dart';
 import 'widgets/photo_section.dart';
 
-// 데이터 수집 화면: 대화방과 사진을 모으고 수집 확인 화면으로 넘어가는 첫 작업 화면
+// 데이터 수집 화면
 class CollectScreen extends StatefulWidget {
   const CollectScreen({super.key});
 
+  // 상태 객체 생성
   @override
   State<CollectScreen> createState() => _CollectScreenState();
 }
 
 class _CollectScreenState extends State<CollectScreen> {
-  // 수집 화면들이 함께 쓰는 상태
   final CollectController _c = CollectController();
-  // 파일을 끌어서 화면 위에 올려 둔 상태인지
   bool _dragging = false;
 
+  // 자원 해제
   @override
   void dispose() {
     _c.dispose();
     super.dispose();
   }
 
-  // 알림 문구를 화면 아래에 잠깐 보여준다
+  // 하단 알림 표시
   void _toast(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  // '+ 대화방 추가': 대화방 추가 화면에서 확정한 대화방을 목록에 넣는다 (서버 업로드는 그래프 만들기 때 한다)
+  // 대화방 추가 화면에서 확정한 값 반영
   Future<void> _addChat({DroppedFile? dropped}) async {
     final picked = await Navigator.push<PickedChat>(
       context,
@@ -49,7 +52,7 @@ class _CollectScreenState extends State<CollectScreen> {
     if (picked != null) _c.addPending(picked);
   }
 
-  // 목록의 대화방을 누르면 대화방 수정 화면을 열어 파일·이름을 고치거나 삭제하게 한다
+  // 대화방 수정 또는 삭제
   Future<void> _editChat(int index) async {
     if (index < _c.uploadedCount) {
       _toast('이미 서버에 올린 대화방은 수정할 수 없어요');
@@ -66,7 +69,7 @@ class _CollectScreenState extends State<CollectScreen> {
     }
   }
 
-  // 화면에 .txt 파일을 끌어다 놓으면 그 파일로 대화방 추가 화면을 연다
+  // 끌어다 놓은 txt 파일로 추가 화면 열기
   Future<void> _onDrop(List<dynamic> files) async {
     setState(() => _dragging = false);
     if (files.isEmpty) return;
@@ -79,7 +82,7 @@ class _CollectScreenState extends State<CollectScreen> {
     await _addChat(dropped: DroppedFile(name: name, bytes: await f.readAsBytes()));
   }
 
-  // '사진 선택하기'/'+ 사진 추가': 사진 선택 화면을 연다
+  // 사진 선택 화면 열기
   void _pickPhotos() {
     Navigator.push(
       context,
@@ -87,7 +90,7 @@ class _CollectScreenState extends State<CollectScreen> {
     );
   }
 
-  // '다음': 수집 확인 화면으로 간다
+  // 수집 확인 화면으로 이동
   void _goConfirm() {
     Navigator.push(
       context,
@@ -95,12 +98,13 @@ class _CollectScreenState extends State<CollectScreen> {
     );
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: _c,
       builder: (context, _) {
-        // 사진은 선택 사항이라 대화방만 있어도 다음 단계로 넘어갈 수 있다
+        // 사진은 선택 사항이라 대화방만으로 진행 가능
         final canNext = _c.pendingChats.isNotEmpty;
         return PlatformDropTarget(
           onDragEntered: (_) => setState(() => _dragging = true),
@@ -131,7 +135,7 @@ class _CollectScreenState extends State<CollectScreen> {
                             namedCount: _c.namedCount,
                             photos: _c.selectedPhotoFiles,
                             onPick: _pickPhotos,
-                            // 대화방이 없으면 이름 자동완성에 쓸 참여자가 없어 사진 선택을 막는다
+                            // 참여자가 없으면 사진 선택 차단
                             enabled: _c.pendingChats.isNotEmpty,
                           ),
                         ],
@@ -161,10 +165,11 @@ class _CollectScreenState extends State<CollectScreen> {
   }
 }
 
-// 화면 맨 위 줄: 왼쪽 메뉴 버튼과 오른쪽 검색 버튼
+// 메뉴와 검색 버튼 줄
 class _Header extends StatelessWidget {
   const _Header();
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Row(
