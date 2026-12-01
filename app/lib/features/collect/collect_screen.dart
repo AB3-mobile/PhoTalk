@@ -135,6 +135,7 @@ class _CollectScreenState extends State<CollectScreen> {
                             namedCount: _c.namedCount,
                             photos: _c.selectedPhotoFiles,
                             onPick: _pickPhotos,
+                            onRemove: _c.deselectAt,
                             // 참여자가 없으면 사진 선택 차단
                             enabled: _c.pendingChats.isNotEmpty,
                           ),
