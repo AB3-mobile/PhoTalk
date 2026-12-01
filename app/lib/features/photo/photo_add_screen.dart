@@ -1,3 +1,6 @@
+// 만든 그래프에 인물 사진을 추가하는 화면을 담당하는 파일이다.
+// This file handles adding photos of people to an existing graph.
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -12,13 +15,13 @@ import '../collect/widgets/picked_photo_image.dart';
 import '../collect/widgets/sub_screen_scaffold.dart';
 import 'room_select_screen.dart';
 
-// 이미 만든 지식 그래프에 인물 사진을 더 넣는다: 대화방 선택 → 사진 선택 → 이름 입력 → 서버 업로드, 하나라도 올렸으면 true
+// 사진 추가 흐름 실행, 하나라도 올리면 true
 Future<bool> openPhotoAdd(BuildContext context) async {
   final people = await Navigator.push<List<Person>>(context, MaterialPageRoute(builder: (_) => const RoomSelectScreen()));
   if (people == null || !context.mounted) return false;
-  // 고른 대화방의 인물을 이름 후보로 넘긴다
+  // 대화방 인물을 이름 후보로 전달
   final c = CollectController()..setKnownPeople(people);
-  // 사진 선택과 이름 입력은 데이터 수집 때 쓰는 화면을 그대로 쓴다
+  // 수집 화면 재사용
   final picked = await Navigator.push<bool>(
     context,
     MaterialPageRoute(builder: (_) => PhotoSelectScreen(controller: c)),
@@ -31,34 +34,35 @@ Future<bool> openPhotoAdd(BuildContext context) async {
   return done == true;
 }
 
-// 사진 한 장의 업로드 상태
+// 사진 업로드 상태
 enum _Phase { waiting, uploading, done, failed }
 
-// 고른 사진을 한 장씩 서버에 올리고 장마다 결과를 보여 주는 화면
+// 업로드 진행 화면
 class PhotoUploadScreen extends StatefulWidget {
   const PhotoUploadScreen({super.key, required this.controller});
 
   final CollectController controller;
 
+  // 상태 객체 생성
   @override
   State<PhotoUploadScreen> createState() => _PhotoUploadScreenState();
 }
 
 class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
   late final int _count = widget.controller.selectedPhotos.length;
-  // 사진별 상태, 서버가 찾은 얼굴 수, 실패 이유
   late final List<_Phase> _phase = List.filled(_count, _Phase.waiting);
   late final List<int> _faces = List.filled(_count, 0);
   late final List<String> _error = List.filled(_count, '');
   bool _running = false;
 
+  // 초기값 설정
   @override
   void initState() {
     super.initState();
     _run();
   }
 
-  // 아직 못 올린 사진을 차례로 올린다 (이미 올린 사진은 건너뛴다)
+  // 남은 사진 차례로 업로드
   Future<void> _run() async {
     final c = widget.controller;
     final repo = context.read<PhotoRepository>();
@@ -68,7 +72,7 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
       setState(() => _phase[i] = _Phase.uploading);
       final photo = c.photos[c.selectedPhotos[i]];
       try {
-        // 같이 찍힌 다른 얼굴도 고른 대화방 참여자하고만 자동 매칭한다
+        // 다른 얼굴은 선택한 대화방 참여자만 매칭
         final faces = await repo.uploadPhoto(
           bytes: photo.bytes,
           fileName: photo.name,
@@ -91,14 +95,17 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
     if (mounted) setState(() => _running = false);
   }
 
+  // 실패한 사진 여부
   bool get _hasFailed => _phase.contains(_Phase.failed);
+  // 완료한 사진 수
   int get _doneCount => _phase.where((p) => p == _Phase.done).length;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
     return PopScope(
-      // 올리는 중에는 뒤로가기를 막는다
+      // 업로드 중 뒤로가기 차단
       canPop: !_running,
       onPopInvokedWithResult: (_, _) {},
       child: SubScreenScaffold(
@@ -148,7 +155,7 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
     );
   }
 
-  // 오른쪽에 보이는 사진별 상태 (대기, 올리는 중, 완료와 얼굴 수, 실패)
+  // 사진별 상태 표시
   Widget _status(int i) {
     switch (_phase[i]) {
       case _Phase.waiting:

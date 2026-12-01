@@ -1,15 +1,17 @@
+// 키워드 단어 구름을 담당하는 파일이다.
+// This file handles the keyword cloud.
+
 import 'package:flutter/material.dart';
 
 import '../../../core/app_text.dart';
 import '../../../domain/models/keyword_count.dart';
 
-// 키워드를 언급 횟수가 많을수록 크게 보여 주는 단어 구름 (오른쪽 위에 작게 횟수를 붙인다)
+// 언급이 많을수록 큰 글자의 단어 구름
 class KeywordCloud extends StatelessWidget {
   const KeywordCloud({super.key, required this.keywords});
 
   final List<KeywordCount> keywords;
 
-  // 많이 언급된 순서대로 돌아가며 쓰는 글자색
   static const _colors = [
     Color(0xFF4B63D9),
     Color(0xFF4DBFB0),
@@ -21,6 +23,7 @@ class KeywordCloud extends StatelessWidget {
   static const double _minSize = 18;
   static const double _maxSize = 42;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final list = [...keywords]..sort((a, b) => b.count.compareTo(a.count));
@@ -46,6 +49,7 @@ class KeywordCloud extends StatelessWidget {
     );
   }
 
+  // 키워드 한 개
   Widget _word(KeywordCount k, int index, double size) {
     final color = _colors[index % _colors.length];
     return Row(

@@ -1,13 +1,16 @@
+// 검색 한 번의 진행 상태를 관리하는 파일이다.
+// This file manages the state of a search.
+
 import 'package:flutter/foundation.dart';
 
 import '../../domain/models/search_result.dart';
 import '../../domain/repositories/chatroom_repository.dart';
 import '../../domain/repositories/search_repository.dart';
 
-// 검색 화면의 진행 상태
+// 검색 진행 상태
 enum SearchPhase { idle, loading, done, empty, error }
 
-// 한 번의 검색 흐름(입력 → 검색 중 → 결과/없음/오류)을 들고 있는 상태
+// 검색 상태 관리
 class SearchSession extends ChangeNotifier {
   SearchSession(this._search, this._rooms);
 
@@ -18,10 +21,10 @@ class SearchSession extends ChangeNotifier {
   String query = '';
   SearchResult? result;
   String? error;
-  // 취소하거나 새로 검색했을 때 이전 검색의 늦은 답을 버리려고 쓰는 번호
+  // 이전 검색의 늦은 답을 버리는 번호
   int _ticket = 0;
 
-  // 질문을 검색한다 (인덱싱된 모든 대화방을 서버가 함께 찾는다)
+  // 전체 대화방 검색
   Future<void> run(String text) async {
     final q = text.trim();
     if (q.isEmpty) return;
@@ -46,13 +49,13 @@ class SearchSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  // 진행 중인 검색을 그만두고 입력 상태로 돌아간다
+  // 검색 취소
   void cancel() {
     _ticket++;
     phase = SearchPhase.idle;
     notifyListeners();
   }
 
-  // 결과를 지우고 입력 상태로 돌아간다
+  // 결과 초기화
   void reset() => cancel();
 }

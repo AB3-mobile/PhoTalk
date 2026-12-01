@@ -1,3 +1,6 @@
+// 사진을 추가할 대화방을 고르는 화면을 담당하는 파일이다.
+// This file handles selecting the chatroom for new photos.
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -11,29 +14,29 @@ import '../collect/widgets/next_button.dart';
 import '../collect/widgets/person_avatar.dart';
 import '../collect/widgets/sub_screen_scaffold.dart';
 
-// 사진을 넣을 대화방을 고르고 그 방의 인물을 확인하는 화면 (다음을 누르면 그 인물들을 돌려준다)
+// 대화방 선택 화면
 class RoomSelectScreen extends StatefulWidget {
   const RoomSelectScreen({super.key});
 
+  // 상태 객체 생성
   @override
   State<RoomSelectScreen> createState() => _RoomSelectScreenState();
 }
 
 class _RoomSelectScreenState extends State<RoomSelectScreen> {
-  // 인덱싱이 끝난 대화방들 (불러오는 중이면 null)
   List<Chatroom>? _rooms;
-  // 고른 대화방 id와 그 방의 인물 (불러오는 중이면 null)
   String? _roomId;
   List<Person>? _people;
   bool _failed = false;
 
+  // 초기값 설정
   @override
   void initState() {
     super.initState();
     _loadRooms();
   }
 
-  // 서버에서 인덱싱된 대화방 목록을 읽는다
+  // 인덱싱된 대화방 조회
   Future<void> _loadRooms() async {
     setState(() => _failed = false);
     try {
@@ -45,7 +48,7 @@ class _RoomSelectScreenState extends State<RoomSelectScreen> {
     }
   }
 
-  // 대화방을 고르고 그 방의 인물을 읽는다 (다른 방으로 빠르게 바꾸면 늦게 온 응답은 버린다)
+  // 방 인물 조회, 늦게 온 응답은 무시
   Future<void> _pick(String id) async {
     setState(() {
       _roomId = id;
@@ -59,6 +62,7 @@ class _RoomSelectScreenState extends State<RoomSelectScreen> {
     }
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final rooms = _rooms;
@@ -98,7 +102,7 @@ class _RoomSelectScreenState extends State<RoomSelectScreen> {
     );
   }
 
-  // 대화방 한 줄 (고른 방은 파란 테두리)
+  // 대화방 한 줄
   Widget _roomTile(Chatroom r) {
     final on = r.id == _roomId;
     return Padding(
@@ -136,7 +140,7 @@ class _RoomSelectScreenState extends State<RoomSelectScreen> {
     );
   }
 
-  // 고른 방의 인물 목록
+  // 인물 목록
   Widget _peopleList() {
     final people = _people;
     if (people == null) return const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator()));

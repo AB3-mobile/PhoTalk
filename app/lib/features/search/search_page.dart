@@ -1,3 +1,6 @@
+// 검색 화면을 담당하는 파일이다.
+// This file handles the search page.
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -11,12 +14,13 @@ import 'recent_searches.dart';
 import 'search_session.dart';
 import 'widgets/search_parts.dart';
 
-// 메뉴의 '검색' 화면 (플로팅 패널의 '자세히 검색하기'로도 들어오며, 그때는 검색어가 채워져 있다)
+// 검색 화면
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key, this.initialQuery = ''});
 
   final String initialQuery;
 
+  // 상태 객체 생성
   @override
   State<SearchPage> createState() => _SearchPageState();
 }
@@ -25,12 +29,14 @@ class _SearchPageState extends State<SearchPage> {
   late final TextEditingController _controller = TextEditingController(text: widget.initialQuery);
   late final SearchSession _session;
 
+  // 초기값 설정
   @override
   void initState() {
     super.initState();
     _session = SearchSession(context.read<SearchRepository>(), context.read<ChatroomRepository>())..addListener(_refresh);
   }
 
+  // 자원 해제
   @override
   void dispose() {
     _session.dispose();
@@ -38,12 +44,12 @@ class _SearchPageState extends State<SearchPage> {
     super.dispose();
   }
 
-  // 검색 상태가 바뀌면 화면을 다시 그린다
+  // 상태 변경 시 다시 그림
   void _refresh() {
     if (mounted) setState(() {});
   }
 
-  // 입력한 글을 검색하고 최근 검색어에 남긴다
+  // 검색 실행과 최근 검색어 저장
   void _submit([String? text]) {
     final q = (text ?? _controller.text).trim();
     if (q.isEmpty) return;
@@ -53,6 +59,7 @@ class _SearchPageState extends State<SearchPage> {
     _session.run(q);
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final idle = _session.phase == SearchPhase.idle;

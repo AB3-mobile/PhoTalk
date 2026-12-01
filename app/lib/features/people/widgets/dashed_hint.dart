@@ -1,3 +1,6 @@
+// 점선 안내 칸을 정의하는 파일이다.
+// This file defines the dashed hint box.
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -5,13 +8,14 @@ import 'package:flutter/material.dart';
 import '../../../core/app_colors.dart';
 import '../../../core/app_text.dart';
 
-// 점선 테두리 안에 안내 글만 있는 빈 칸 ("막대를 누르면 ... 나타나요")
+// 점선 안내 칸
 class DashedHint extends StatelessWidget {
   const DashedHint({super.key, required this.text, this.height = 96});
 
   final String text;
   final double height;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
@@ -25,9 +29,11 @@ class DashedHint extends StatelessWidget {
   }
 }
 
+// 점선 테두리 페인터
 class _DashedRRectPainter extends CustomPainter {
   const _DashedRRectPainter();
 
+  // 캔버스에 그리기
   @override
   void paint(Canvas canvas, Size size) {
     final rrect = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(24)).deflate(0.8);
@@ -44,6 +50,7 @@ class _DashedRRectPainter extends CustomPainter {
     }
   }
 
+  // 다시 그릴지 판단
   @override
   bool shouldRepaint(covariant _DashedRRectPainter old) => false;
 }

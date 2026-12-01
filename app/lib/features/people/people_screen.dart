@@ -1,3 +1,6 @@
+// 대화방별 멤버 목록 화면을 담당하는 파일이다.
+// This file handles the member list screen of each chatroom.
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -31,10 +34,11 @@ const _sortItems = <(String, _Sort)>[
   ('최근 대화순', _Sort.recent),
 ];
 
-// 멤버: 대화방을 고르고, 그 방 멤버를 카드로 보여 준다 (카드를 누르면 사람 상세)
+// 멤버 화면
 class PeopleScreen extends StatefulWidget {
   const PeopleScreen({super.key});
 
+  // 상태 객체 생성
   @override
   State<PeopleScreen> createState() => _PeopleScreenState();
 }
@@ -49,7 +53,6 @@ class _PeopleScreenState extends State<PeopleScreen> {
   List<Person> _people = [];
   ChatroomMoods? _mood;
 
-  // 전체 대화 날짜 범위와 지금 고른 분석 기간
   DateTime? _first;
   DateTime? _last;
   DateTime? _start;
@@ -58,17 +61,17 @@ class _PeopleScreenState extends State<PeopleScreen> {
   _Sort _sort = _Sort.name;
   bool _sortOpen = false;
   double _sortTop = 0;
-  // 사람 id → 가장 늦게 대화한 달 ("2026-08", 최근 대화순 정렬용)
   final Map<String, String> _lastMonths = {};
 
   bool _loading = true;
   String? _error;
-  // 오래된 요청의 결과가 새 화면을 덮지 않게 하는 번호표
+  // 늦게 온 이전 결과를 막는 번호
   int _token = 0;
 
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _sortKey = GlobalKey();
 
+  // 초기값 설정
   @override
   void initState() {
     super.initState();
@@ -78,7 +81,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
     _init();
   }
 
-  // 대화방 목록과 전체 날짜 범위를 불러온 뒤 첫 번째 대화방을 연다
+  // 대화방과 날짜 범위 조회 후 첫 대화방 열기
   Future<void> _init() async {
     setState(() {
       _loading = true;
@@ -119,6 +122,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
     }
   }
 
+  // 분위기 조회, 실패 시 null
   Future<ChatroomMoods?> _moodOrNull(String roomId, DateTime s, DateTime e) async {
     try {
       return await _peopleRepo.getMoods(roomId, start: s, end: e);
@@ -127,6 +131,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
     }
   }
 
+  // 메시지 수만 바꾼 멤버 생성
   Person _withCount(Person p, int count) => Person(
         participantId: p.participantId,
         name: p.name,
@@ -136,7 +141,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
         avatarUrl: p.avatarUrl,
       );
 
-  // 한 대화방의 멤버(전체 정보 + 분석 기간 안 메시지 수)와 분위기를 불러온다
+  // 대화방의 멤버와 분위기 불러오기
   Future<void> _load(String roomId) async {
     final token = ++_token;
     final s = _start!;
@@ -171,7 +176,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
     }
   }
 
-  // 분석 기간만 바뀌었을 때: 화면 전체를 비우지 않고 메시지 수와 분위기만 새로 받는다
+  // 기간 변경 시 메시지 수와 분위기만 갱신
   Future<void> _onPeriod(DateTime s, DateTime e) async {
     setState(() {
       _start = s;
@@ -195,7 +200,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
     }
   }
 
-  // 최근 대화순을 위해 사람마다 월별 메시지 수를 받아 가장 늦은 달을 찾는다
+  // 최근 대화순 정렬용 마지막 대화 달 조회
   Future<void> _loadLastMonths(int token) async {
     final roomId = _roomId;
     if (roomId == null) return;
@@ -216,6 +221,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
     });
   }
 
+  // 정렬한 멤버 목록
   List<Person> get _sortedPeople {
     final list = [..._people];
     switch (_sort) {
@@ -234,8 +240,10 @@ class _PeopleScreenState extends State<PeopleScreen> {
     return list;
   }
 
+  // 현재 정렬 이름
   String get _sortLabel => _sortItems.firstWhere((e) => e.$2 == _sort).$1;
 
+  // 현재 대화방 이름
   String _roomName() {
     for (final r in _rooms) {
       if (r.id == _roomId) return r.name;
@@ -243,7 +251,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
     return '대화방';
   }
 
-  // 정렬 목록을 열고 닫는다 (열 때 정렬 줄 아래 위치를 재서 그 아래를 어둡게 덮는다)
+  // 정렬 목록 열기와 닫기
   void _toggleSort() {
     if (_sortOpen) {
       setState(() => _sortOpen = false);
@@ -257,6 +265,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
     setState(() => _sortOpen = true);
   }
 
+  // 정렬 기준 선택
   void _pickSort(_Sort s) {
     setState(() {
       _sort = s;
@@ -265,6 +274,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
     if (s == _Sort.recent && _lastMonths.isEmpty) _loadLastMonths(_token);
   }
 
+  // 대화방 선택 시트 표시
   Future<void> _pickRoom() async {
     final first = _first;
     final last = _last;
@@ -273,6 +283,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
     if (picked != null && picked != _roomId) _load(picked);
   }
 
+  // 멤버 상세 화면 열기
   void _openDetail(Person p) {
     final roomId = _roomId;
     if (roomId == null) return;
@@ -292,6 +303,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
     );
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final ready = _rooms.isNotEmpty && _first != null && _last != null && _start != null && _end != null;
@@ -337,7 +349,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
     );
   }
 
-  // 메뉴 버튼 · 제목 · 검색 버튼
+  // 메뉴, 제목, 검색 버튼
   Widget _header() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
@@ -362,7 +374,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
     );
   }
 
-  // 지금 보고 있는 대화방 (누르면 대화방 선택 시트)
+  // 현재 대화방, 누르면 선택 시트
   Widget _roomBar() {
     final count = _people.isNotEmpty
         ? _people.length
@@ -401,7 +413,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
     );
   }
 
-  // 하트와 방 분위기 한 줄
+  // 방 분위기 한 줄
   Widget _moodPill(String text) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
@@ -416,7 +428,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
             children: [
               const Padding(padding: EdgeInsets.only(top: 3), child: Icon(Icons.favorite_rounded, size: 15, color: PeopleStyle.heart)),
               const SizedBox(width: 8),
-              // 길면 잘라 내지 않고 여러 줄로 줄바꿈해서 끝까지 보여 준다
+              // 긴 문구는 줄바꿈 표시
               Flexible(child: Text(text, style: appText(14, weight: FontWeight.w700, color: AppColors.accent).copyWith(height: 1.4))),
             ],
           ),
@@ -425,7 +437,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
     );
   }
 
-  // "멤버 12명"과 정렬 선택
+  // 멤버 수와 정렬 선택
   Widget _membersRow() {
     return Padding(
       key: _sortKey,
@@ -439,7 +451,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
     );
   }
 
-  // 불러오는 중·실패·멤버 없음·정상에 맞는 본문
+  // 상태에 맞는 본문
   Widget _body() {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) return _message(_error!, _init);
@@ -458,6 +470,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
     );
   }
 
+  // 안내 문구와 재시도 버튼
   Widget _message(String text, VoidCallback retry) {
     return Center(
       child: Column(
@@ -475,13 +488,14 @@ class _PeopleScreenState extends State<PeopleScreen> {
   }
 }
 
-// 멤버 카드: 사진, 이름, 오른쪽 위에 기간 안 메시지 수
+// 멤버 카드
 class _PersonCard extends StatelessWidget {
   const _PersonCard({required this.person, required this.onTap});
 
   final Person person;
   final VoidCallback onTap;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return Material(

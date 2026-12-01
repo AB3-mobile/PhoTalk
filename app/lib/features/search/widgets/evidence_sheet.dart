@@ -1,3 +1,6 @@
+// 검색 근거 대화를 보여 주는 시트를 담당하는 파일이다.
+// This file handles the sheet showing the evidence messages.
+
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -12,8 +15,8 @@ import '../../../domain/repositories/search_repository.dart';
 import '../../collect/widgets/person_avatar.dart';
 import '../../people/widgets/person_photo.dart';
 
-// 검색 결과의 근거가 된 그날의 대화를 아래에서 올라오는 시트로 보여 준다
-// avatarUrls: 이름 → 서버가 준 프로필 사진 주소 (멤버 화면처럼 사진을 이미 아는 곳에서 넘겨 준다)
+// 근거 대화 시트 열기
+// avatarUrls는 이름별 프로필 사진 주소
 Future<void> showEvidenceSheet(BuildContext context, SearchSource source, {Map<String, String> avatarUrls = const {}}) {
   final future = context.read<SearchRepository>().getChatBlock(source.account!, source.id!);
   return showModalBottomSheet<void>(
@@ -25,13 +28,14 @@ Future<void> showEvidenceSheet(BuildContext context, SearchSource source, {Map<S
   );
 }
 
-// 근거 대화 시트 본문: 제목, 대화방 · 날짜, 말풍선 목록
+// 시트 본문
 class _EvidenceSheet extends StatelessWidget {
   const _EvidenceSheet({required this.future, this.avatarUrls = const {}});
 
   final Future<ChatBlock> future;
   final Map<String, String> avatarUrls;
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -66,13 +70,14 @@ class _EvidenceSheet extends StatelessWidget {
   }
 }
 
-// 근거 대화의 말풍선 목록: 말하는 사람마다 얼굴 사진(없으면 기본 아바타)을 옆에 붙인다
+// 말풍선 목록
 class _EvidenceMessages extends StatefulWidget {
   const _EvidenceMessages({required this.block, this.avatarUrls = const {}});
 
   final ChatBlock block;
   final Map<String, String> avatarUrls;
 
+  // 상태 객체 생성
   @override
   State<_EvidenceMessages> createState() => _EvidenceMessagesState();
 }
@@ -81,6 +86,7 @@ class _EvidenceMessagesState extends State<_EvidenceMessages> {
   final Map<String, Uint8List> _faces = {};
   late final List<String> _names;
 
+  // 초기값 설정
   @override
   void initState() {
     super.initState();
@@ -91,7 +97,7 @@ class _EvidenceMessagesState extends State<_EvidenceMessages> {
     _loadFaces();
   }
 
-  // 이름마다 얼굴 사진을 받아 둔다 (없거나 실패하면 기본 아바타로 남는다)
+  // 얼굴 사진 조회, 실패 시 기본 아바타
   Future<void> _loadFaces() async {
     final repo = context.read<PhotoRepository>();
     await Future.wait(_names.map((name) async {
@@ -102,7 +108,7 @@ class _EvidenceMessagesState extends State<_EvidenceMessages> {
     }));
   }
 
-  // 이름의 얼굴 사진이 있으면 원형 사진, 없으면 기본 아바타
+  // 사진 또는 기본 아바타
   Widget _avatar(String name) {
     final bytes = _faces[name];
     final url = widget.avatarUrls[name];
@@ -111,6 +117,7 @@ class _EvidenceMessagesState extends State<_EvidenceMessages> {
     return ClipOval(child: Image.memory(bytes, width: 32, height: 32, fit: BoxFit.cover, gaplessPlayback: true));
   }
 
+  // 화면 구성
   @override
   Widget build(BuildContext context) {
     final b = widget.block;
