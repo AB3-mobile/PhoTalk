@@ -1,5 +1,5 @@
-# 샘플 대화를 서버에 올리고 인덱싱을 기다리는 파일이다.
-# This file uploads the sample chat and waits for indexing.
+# 샘플 대화를 서버에 올려 인덱싱을 시작하는 파일이다.
+# This file uploads the sample chat and starts indexing.
 
 # 실행: python sample_data/upload_demo.py [append 또는 rewrite]
 # 서버를 먼저 켜야 함
