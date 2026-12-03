@@ -221,9 +221,12 @@ class _PeopleScreenState extends State<PeopleScreen> {
     });
   }
 
+  // 선택한 기간에 대화한 멤버만
+  List<Person> get _visiblePeople => [for (final p in _people) if (p.messageCount > 0) p];
+
   // 정렬한 멤버 목록
   List<Person> get _sortedPeople {
-    final list = [..._people];
+    final list = [..._visiblePeople];
     switch (_sort) {
       case _Sort.name:
         list.sort((a, b) => a.name.compareTo(b.name));
@@ -444,7 +447,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       child: Row(
         children: [
-          Expanded(child: Text('멤버 ${_people.length}명', style: appText(18, weight: FontWeight.w800))),
+          Expanded(child: Text('멤버 ${_visiblePeople.length}명', style: appText(18, weight: FontWeight.w800))),
           SortPill(label: _sortLabel, onTap: _toggleSort),
         ],
       ),
@@ -457,6 +460,11 @@ class _PeopleScreenState extends State<PeopleScreen> {
     if (_error != null) return _message(_error!, _init);
     if (_people.isEmpty) return _message('이 대화방에 멤버가 없어요', () => _load(_roomId!));
     final people = _sortedPeople;
+    if (people.isEmpty) {
+      return Center(
+        child: Text('이 기간에는 대화한 멤버가 없어요', style: appText(13, color: AppColors.textSecondary)),
+      );
+    }
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(

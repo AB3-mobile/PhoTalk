@@ -12,9 +12,6 @@ import '../people/people_screen.dart';
 import '../photo/photo_add_screen.dart';
 import '../search/search_page.dart';
 
-// 메뉴에 표시할 팀 이름
-const String kTeamName = '고모프';
-
 // 메뉴 화면 목록
 enum AppMenuItem { collect, graph, photo, member, history, search }
 
@@ -98,7 +95,6 @@ class AppMenuDrawer extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('PhoTalk', style: appText(17, weight: FontWeight.w700)),
-                        Text(kTeamName, style: appText(11, color: AppColors.textSecondary)),
                       ],
                     ),
                   ),
